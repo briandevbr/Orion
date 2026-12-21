@@ -44,6 +44,8 @@ PROJETOS = {              # nome falado -> pasta dentro de PASTA_PROJETOS (ou ca
     "organize me": "OrganizeMe",
 }
 PORTA_SERVIDOR = 5500     # o servidor local dos projetos sem package.json (http://127.0.0.1:5500)
+VOZ_KOKORO_INGLES = "af_heart"  # voz da Kokoro pra ler em inglês
+LIMITE_LEITURA = 1500     # máximo de letras lidas da área de transferência
 
 # ----------------------------- DESPERTADOR -----------------------------
 PLAYLIST_DESPERTADOR = None  # nome de uma playlist do playlists.json. None = a primeira da lista

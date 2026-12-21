@@ -86,6 +86,11 @@ for _nome in PROJETOS:
     _frases("status_projetos", f"status do {_nome}", f"status do projeto {_nome}", arg=_nome)
 _frases("status_projetos", "status da íris", "seu status", arg="iris")
 
+for _ler in ("lê", "ler", "leia"):
+    _frases("ler", f"{_ler} em inglês", f"{_ler} isso em inglês", arg=("en", False))
+    _frases("ler", f"{_ler} em inglês devagar", f"{_ler} isso em inglês devagar", arg=("en", True))
+    _frases("ler", f"{_ler} isso", f"{_ler} em português", f"{_ler} o texto", arg=("pt", False))
+
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")
 _frases("telas", "estender tela", "estender as telas", arg="estender")

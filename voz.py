@@ -5,12 +5,13 @@ Sem a Kokoro, usa o espeak-ng; sem ele, o spd-say. Sem nada, só mostra no termi
 
 import math
 import os
+import re
 import shutil
 import struct
 import subprocess
 import wave
 
-from ajustes import KOKORO, TAXA, VELOCIDADE_KOKORO, VELOCIDADE_VOZ, VOZ, VOZ_KOKORO
+from ajustes import KOKORO, TAXA, VELOCIDADE_KOKORO, VELOCIDADE_VOZ, VOZ, VOZ_KOKORO, VOZ_KOKORO_INGLES
 
 
 def _tocador():
@@ -69,6 +70,15 @@ def voz_kokoro():
     return _kokoro or None
 
 
+def _tocar(tocador, caminho, segundos):
+    """Toca o WAV e espera acabar. O prazo cresce com o tamanho da fala (leituras longas)."""
+    try:
+        subprocess.run([tocador, caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=segundos + 15)
+    except subprocess.TimeoutExpired:
+        pass
+
+
 def falar_kokoro(texto, caminho, tocador, voz=VOZ_KOKORO, lingua="pt-br", velocidade=VELOCIDADE_KOKORO):
     """Fala com a Kokoro: gera o áudio, grava num WAV de 16 bits e toca. False se não deu."""
     kokoro = voz_kokoro()
@@ -81,7 +91,7 @@ def falar_kokoro(texto, caminho, tocador, voz=VOZ_KOKORO, lingua="pt-br", veloci
             w.setsampwidth(2)
             w.setframerate(taxa)
             w.writeframes((audio.clip(-1, 1) * 32767).astype("<i2").tobytes())
-        subprocess.run([tocador, caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        _tocar(tocador, caminho, len(audio) / taxa)
         return True
     except Exception as e:  # qualquer falha da Kokoro: a fala sai pelo espeak-ng
         print(f"⚠ a voz Kokoro falhou ({e}): usando o espeak-ng")
@@ -99,8 +109,9 @@ def _falar_espeak(texto, caminho, tocador, vozes, velocidade):
             subprocess.run(["espeak-ng", "-v", voz, "-s", str(velocidade), "-w", caminho, texto],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
             if os.path.exists(caminho) and os.path.getsize(caminho) > 44:  # 44 = WAV vazio
-                subprocess.run([tocador, caminho], stdout=subprocess.DEVNULL,
-                               stderr=subprocess.DEVNULL, timeout=60)
+                with wave.open(caminho, "rb") as w:
+                    segundos = w.getnframes() / w.getframerate()
+                _tocar(tocador, caminho, segundos)
                 return True
         except (OSError, subprocess.TimeoutExpired):
             pass
@@ -125,3 +136,48 @@ def falar(texto):
         except (OSError, subprocess.TimeoutExpired):
             pass
     apitar()
+
+
+def falar_ingles(texto, devagar=False):
+    """Fala em inglês (Kokoro af_heart; sem ela, espeak-ng en-us). devagar=True pra treinar o ouvido."""
+    print(f"🔊 [en] {texto}")
+    tocador = _tocador()
+    caminho = _arquivo("iris-fala.wav")
+    if tocador and falar_kokoro(texto, caminho, tocador, voz=VOZ_KOKORO_INGLES, lingua="en-us",
+                                velocidade=0.8 if devagar else 1.0):
+        return
+    if _falar_espeak(texto, caminho, tocador, ["en-us"], 120 if devagar else 160):
+        return
+    apitar()
+
+
+def pedacos(texto, tamanho=220):
+    """Corta um texto longo em pedaços de frases inteiras, pra começar a ler sem esperar o texto todo."""
+    frases = re.split(r"(?<=[.!?;:])\s+", " ".join(texto.split()))
+    saida, atual = [], ""
+    for frase in frases:
+        while len(frase) > tamanho:  # frase enorme sem ponto: corta no último espaço
+            corte = frase.rfind(" ", 0, tamanho)
+            corte = corte if corte > 0 else tamanho
+            if atual:
+                saida.append(atual)
+                atual = ""
+            saida.append(frase[:corte])
+            frase = frase[corte:].strip()
+        if atual and len(atual) + len(frase) + 1 > tamanho:
+            saida.append(atual)
+            atual = frase
+        else:
+            atual = f"{atual} {frase}".strip()
+    if atual:
+        saida.append(atual)
+    return saida
+
+
+def ler(texto, ingles=False, devagar=False):
+    """Lê um texto longo, um pedaço de cada vez."""
+    for pedaco in pedacos(texto):
+        if ingles:
+            falar_ingles(pedaco, devagar)
+        else:
+            falar(pedaco)

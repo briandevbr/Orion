@@ -13,10 +13,10 @@ import time
 
 import musica
 import sistema
-from ajustes import (CODE_CMD, DOTFILES, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO, POMODORO_FOCO, POMODORO_PAUSA,
-                     POMODORO_PAUSA_LONGA, PORTA_SERVIDOR, PROJETOS, SITE_ESTUDO)
+from ajustes import (CODE_CMD, DOTFILES, LIMITE_LEITURA, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO, POMODORO_FOCO,
+                     POMODORO_PAUSA, POMODORO_PAUSA_LONGA, PORTA_SERVIDOR, PROJETOS, SITE_ESTUDO)
 from relogio import extenso
-from voz import apitar, falar
+from voz import apitar, falar, ler
 
 
 def quantos(n, singular, plural):
@@ -255,3 +255,36 @@ def status_projetos(qual=None):
     else:
         resto = " O resto está limpo." if limpos and qual is None else ""
         falar(" ".join(sujos) + resto + " É só isso, Senhor.")
+
+
+# --------------------------- LER A ÁREA DE TRANSFERÊNCIA ---------------------------
+def area_de_transferencia():
+    """O texto copiado (Ctrl+C). None se não tem programa pra ler."""
+    for cmd in (["wl-paste", "--no-newline", "--type", "text"], ["xclip", "-o", "-selection", "clipboard"],
+                ["xsel", "-bo"]):
+        if shutil.which(cmd[0]):
+            try:
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=3)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if r.returncode == 0:
+                return r.stdout
+            return ""  # o programa existe, mas não tem texto copiado
+    return None
+
+
+def ler_copiado(ingles, devagar=False):
+    texto = area_de_transferencia()
+    if texto is None:
+        print("⚠ falta o wl-clipboard. Instale com:  sudo apt install wl-clipboard")
+        falar("Senhor, falta o programa que lê o texto copiado. O comando está no terminal.")
+        return
+    texto = " ".join(texto.split())
+    if not re.search(r"\w", texto):
+        falar("Senhor, não tem texto copiado. Selecione e aperte Control C.")
+        return
+    if len(texto) > LIMITE_LEITURA:
+        falar("O texto é grande, Senhor. Vou ler só o começo.")
+        texto = texto[:LIMITE_LEITURA].rsplit(" ", 1)[0]
+    print(f"📋 lendo {len(texto)} letras ({'inglês' if ingles else 'português'})")
+    ler(texto, ingles=ingles, devagar=devagar)

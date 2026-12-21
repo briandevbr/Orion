@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# FALSO: área de transferência (o que está em $IRIS_FAKES/copiado).
+cat "${IRIS_FAKES:?}/copiado" 2> /dev/null
+exit 0

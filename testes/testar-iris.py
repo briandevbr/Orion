@@ -38,10 +38,17 @@ def falar_falso(texto):
     FALAS.append(texto)
 
 
+def falar_ingles_falso(texto, devagar=False):
+    print(f"🔊 [en] {texto}")
+    FALAS.append(f"[en{' devagar' if devagar else ''}] {texto}")
+
+
 FALAR_DE_VERDADE = voz.falar
+FALSOS = {"falar": (voz.falar, falar_falso), "falar_ingles": (voz.falar_ingles, falar_ingles_falso)}
 for _modulo in list(sys.modules.values()):
-    if _modulo is not voz and getattr(_modulo, "falar", None) is FALAR_DE_VERDADE:
-        _modulo.falar = falar_falso
+    for _nome, (_verdadeira, _falsa) in FALSOS.items():
+        if getattr(_modulo, _nome, None) is _verdadeira:
+            setattr(_modulo, _nome, _falsa)
 
 
 def log():
@@ -500,6 +507,31 @@ teste("frase do status com branch e commits", lambda ir: _igual(
     I.estudo.frase_status("Iris", {"branch": "jarvis", "mudados": 1, "enviar": 3, "baixar": 0}),
     "Iris, na branch jarvis: um arquivo mudado e três commits para enviar."))
 
+TEXTO_EN = "Hello, Senhor. This is a test."
+for f in ("lê em inglês", "ler isso em inglês", "leia em inglês"):
+    cenario(f, [(1, "íris " + f, .95)], ["[en] Hello, Senhor. This is a test."],
+            antes=lambda: arquivo("copiado", TEXTO_EN))
+cenario("lê em inglês devagar", [(1, "íris lê em inglês devagar", .95)], ["[en devagar] Hello"],
+        antes=lambda: arquivo("copiado", TEXTO_EN))
+cenario("lê isso (português)", [(1, "íris lê isso", .95)], ["Olá, mundo."], antes=lambda: arquivo("copiado", "Olá,\n mundo."))
+cenario("nada copiado", [(1, "íris lê em inglês", .95)], ["Senhor, não tem texto copiado."],
+        antes=lambda: arquivo("copiado", "  \n"))
+cenario("texto grande: lê só o começo", [(1, "íris lê em inglês", .95)], ["O texto é grande, Senhor."],
+        antes=lambda: arquivo("copiado", "word " * 1000))
+cenario("sem o wl-paste: avisa e mostra o comando", [(1, "íris lê em inglês", .95)],
+        ["Senhor, falta o programa que lê o texto copiado."], saida=["sudo apt install wl-clipboard"],
+        ambiente={"PATH": "/usr/bin:/bin"})
+
+
+def pedacos_ok():
+    texto = ("This is sentence number one. " * 30) + ("x" * 500)
+    partes = voz.pedacos(texto)
+    assert all(len(p) <= 220 for p in partes), [len(p) for p in partes]
+    assert " ".join(partes).replace(" ", "") == texto.replace(" ", ""), "perdeu texto ao cortar"
+
+
+teste("textos longos são lidos em pedaços de frases", lambda ir: pedacos_ok())
+
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
     cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])
@@ -569,7 +601,7 @@ else:
 # ============================== VOZ DE VERDADE ==============================
 antes = len(os.listdir(os.path.join(FAKES, "falas"))) if os.path.isdir(os.path.join(FAKES, "falas")) else 0
 with contextlib.redirect_stdout(io.StringIO()):
-    voz.falar("Teste de voz, Senhor.")
+    FALAR_DE_VERDADE("Teste de voz, Senhor.")
 depois = len(os.listdir(os.path.join(FAKES, "falas"))) if os.path.isdir(os.path.join(FAKES, "falas")) else 0
 conferir(f"a voz gerou áudio ({'Kokoro' if voz.voz_kokoro() else 'espeak-ng'})",
          [] if depois > antes else ["nenhuma fala foi gerada (a Kokoro ou o espeak-ng estão instalados?)"])

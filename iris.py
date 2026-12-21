@@ -22,6 +22,8 @@ Fale sempre "Iris" antes do comando:
                                      "parar pomodoro")
   "Iris, abrir organize me"       -> VS Code na pasta + servidor local + navegador (PROJETOS no ajustes.py)
   "Iris, status dos projetos"     -> arquivos mudados e commits pra enviar (só LÊ o git, nunca muda nada)
+  "Iris, lê em inglês"            -> lê o texto copiado (Ctrl+C) com voz em inglês ("lê em inglês devagar",
+                                     "lê isso" em português)
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -35,7 +37,7 @@ Os arquivos:
   iris.py      o ouvido e o cérebro: microfone -> Vosk -> frase -> ação
   ajustes.py   tudo o que dá pra mudar (confiança, voz, sites...)
   frases.py    a lista fixa de frases que ela entende
-  voz.py       a voz (Kokoro, espeak-ng)
+  voz.py       a voz (Kokoro, espeak-ng), em português e em inglês
   musica.py    o Spotify e o volume
   estudo.py    modo estudo, pomodoro, projetos, git, leitura em inglês e palavra do dia
   relogio.py   horas por extenso, despertador e tudo o que tem hora marcada
@@ -130,6 +132,7 @@ class Iris:
             "cancelar_despertador": lambda arg: self.cancelar_despertador(),
             "qual_despertador": lambda arg: self.qual_despertador(),
             "soneca": lambda arg: self.soneca(arg),
+            "ler": lambda arg: estudo.ler_copiado(ingles=arg[0] == "en", devagar=arg[1]),
             "status_projetos": lambda arg: estudo.status_projetos(arg),
             "abrir_projeto": lambda arg: estudo.abrir_projeto(arg),
             "codigo_iris": lambda arg: estudo.abrir_codigo_iris(),
