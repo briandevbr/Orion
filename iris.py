@@ -40,6 +40,9 @@ Fale sempre "Iris" antes do comando:
   "Iris, modo cinema"             -> pausa a música, deixa só o monitor e abre o Gocine ("hora do filme")
   "Iris, tô saindo"               -> pausa a música e tranca a tela ("fui", "tchau"). "Iris, voltei" diz
                                      quanto tempo você ficou fora e solta a música de novo
+  "Iris, bom dia"                 -> hora, data, clima (wttr.in) e a sua agenda (agenda.json). "Boa noite",
+                                     de noite: o resumo de amanhã e o despertador. Também: "que horas são",
+                                     "que dia é hoje", "previsão do tempo", "vai chover", "agenda"
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -168,6 +171,12 @@ class Iris:
             "modo_cinema": lambda arg: rotina.modo_cinema(self.dry_run),
             "sair": lambda arg: self.ausencia.sair(self.dry_run),
             "voltei": lambda arg: self.ausencia.voltar(),
+            "resumo": lambda arg: self.resumo(arg),
+            "horas": lambda arg: falar(f"{relogio.frase_horas(self.relogio.agora_dt())[:-1]}, Senhor."),
+            "data": lambda arg: self.data(),
+            "clima": lambda arg: self.clima(amanha=arg),
+            "chover": lambda arg: rotina.vai_chover(self.relogio.agora_dt()),
+            "agenda": lambda arg: rotina.agenda(self.relogio.agora_dt(), amanha=arg),
             "modo_dia": lambda arg: pc.modo_dia(self.dry_run),
             "brilho": lambda arg: pc.brilho(arg, self.dry_run),
             "brilho_passo": lambda arg: pc.brilho_passo(arg, self.dry_run),
@@ -303,6 +312,43 @@ class Iris:
             return
         self.relogio.marcar("despertador", quando, self.tocar_despertador)
         print(f"⏰ despertador marcado: {datetime.fromtimestamp(quando):%d/%m %H:%M}")
+
+    # ------------------------------ BOM DIA ------------------------------
+    def resumo(self, periodo):
+        """'Bom dia': saudação, hora, data, clima e agenda. 'Boa noite' (de noite): o resumo de AMANHÃ,
+        com o despertador. Cada parte é uma fala, pra ela começar a falar logo."""
+        agora = self.relogio.agora_dt()
+        de_noite = agora.hour >= 18 or agora.hour < 4
+        amanha = periodo == "noite" and de_noite
+        falar(f"{relogio.saudacao(agora.hour)}, Senhor. {relogio.frase_horas(agora)}")
+        if not amanha:
+            falar(f"Hoje é {rotina.data_falada(agora)}.")
+        clima = rotina.clima_falado(amanha=amanha)
+        if clima:
+            falar(clima)
+        dia = agora + timedelta(days=1) if amanha else agora
+        agenda = rotina.agenda_falada(dia, "amanhã" if amanha else "hoje")
+        if agenda:
+            falar(agenda)
+        if amanha:
+            quando = self.relogio.quando("despertador")
+            if quando:
+                alvo = datetime.fromtimestamp(quando)
+                falar(f"O despertador está marcado para {relogio.quando_falado(alvo, agora)}.")
+            falar("Descanse, Senhor.")
+        elif agora.hour < 12:
+            falar("Tenha um ótimo dia, Senhor.")
+
+    def data(self):
+        agora = self.relogio.agora_dt()
+        falar(f"Hoje é {rotina.data_falada(agora)}, Senhor.")
+
+    def clima(self, amanha=False):
+        texto = rotina.clima_falado(amanha=amanha)
+        if texto:
+            falar(f"Senhor, {texto[0].lower()}{texto[1:]}")
+        else:
+            falar("Senhor, não consegui ver o clima agora. Estou sem internet?")
 
     # ----------------------------- DESPERTADOR -----------------------------
     def marcar_despertador(self, hora, minuto, periodo):

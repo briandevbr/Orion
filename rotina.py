@@ -1,14 +1,21 @@
 """
-Rotina: modo jogo, modo cinema, "tô saindo" e "bom dia" (horas, clima e agenda).
+Rotina: modo jogo, modo cinema, "tô saindo" e "bom dia" (horas, data, clima e agenda).
+O clima vem do wttr.in (precisa de internet); todo o resto é local.
 """
 
+import json
 import shutil
 import subprocess
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+from datetime import timedelta
 
 import musica
 import sistema
-from ajustes import FECHAR_NO_MODO_JOGO, MINECRAFT_CMD, SITE_FILMES
-from relogio import duracao_falada
+from ajustes import AGENDA, CIDADE, CLIMA_URL, FECHAR_NO_MODO_JOGO, MINECRAFT_CMD, SITE_FILMES
+from relogio import duracao_falada, extenso
 from voz import falar
 
 
@@ -114,3 +121,145 @@ class Ausencia:
         if self.tocava:
             self.tocava = False
             musica.continuar()
+
+
+# ------------------------------- DATA E HORA -------------------------------
+DIAS_DA_SEMANA = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+         "novembro", "dezembro"]
+
+
+def data_falada(dt):
+    """'segunda-feira, vinte e um de dezembro' (dia 1 = 'primeiro')."""
+    dia = "primeiro" if dt.day == 1 else extenso(dt.day)
+    return f"{DIAS_DA_SEMANA[dt.weekday()]}, {dia} de {MESES[dt.month - 1]}"
+
+
+# --------------------------------- CLIMA ---------------------------------
+_clima = {"quando": 0.0, "dados": None}  # guarda a resposta por 30 min
+
+
+def buscar_clima():
+    """Previsão do wttr.in (JSON). None sem internet. O endereço é fixo: só a CIDADE do ajustes entra nele."""
+    if _clima["dados"] and time.time() - _clima["quando"] < 30 * 60:
+        return _clima["dados"]
+    url = CLIMA_URL.format(cidade=urllib.parse.quote(CIDADE))
+    try:
+        pedido = urllib.request.Request(url, headers={"User-Agent": "curl/8"})  # o wttr.in responde JSON pro curl
+        with urllib.request.urlopen(pedido, timeout=6) as r:
+            dados = json.loads(r.read().decode("utf-8"))
+        dados["weather"][1]  # confere se veio a previsão de amanhã
+    except Exception as e:  # sem internet, site fora do ar, JSON estranho: só avisa
+        print(f"⚠ clima: {e}")
+        return None
+    _clima.update(quando=time.time(), dados=dados)
+    return dados
+
+
+def _descricao(item):
+    try:
+        return (item.get("lang_pt") or item["weatherDesc"])[0]["value"].strip().lower()
+    except (KeyError, IndexError, TypeError):
+        return ""
+
+
+def _chance_de_chuva(dia):
+    try:
+        return max(int(h.get("chanceofrain", 0)) for h in dia["hourly"])
+    except (KeyError, ValueError):
+        return 0
+
+
+def _lugar(dados):
+    try:
+        return dados["nearest_area"][0]["areaName"][0]["value"]
+    except (KeyError, IndexError):
+        return ""
+
+
+def clima_falado(amanha=False):
+    """Uma ou duas frases sobre o clima de hoje (ou de amanhã). None sem internet."""
+    dados = buscar_clima()
+    if not dados:
+        return None
+    try:
+        lugar = _lugar(dados)
+        em = f"em {lugar}" if lugar else ""
+        dia = dados["weather"][1 if amanha else 0]
+        maxima, minima, chuva = dia["maxtempC"], dia["mintempC"], _chance_de_chuva(dia)
+        chuva_txt = (f"com {chuva} por cento de chance de chuva" if chuva >= 30 else "sem previsão de chuva")
+        if amanha:
+            meio_dia = _descricao(dia["hourly"][len(dia["hourly"]) // 2])
+            meio_dia = f"{meio_dia}, " if meio_dia else ""
+            return f"Amanhã {em}: {meio_dia}máxima de {maxima} e mínima de {minima} graus, {chuva_txt}."
+        atual = dados["current_condition"][0]
+        agora = _descricao(atual)
+        return (f"Agora {em} faz {atual['temp_C']} graus{', ' + agora if agora else ''}. "
+                f"Máxima de {maxima} e mínima de {minima}, {chuva_txt}.")
+    except (KeyError, IndexError, TypeError) as e:
+        print(f"⚠ clima: resposta estranha ({e})")
+        return None
+
+
+def vai_chover(dt):
+    dados = buscar_clima()
+    if not dados:
+        falar("Senhor, não consegui ver o clima agora. Estou sem internet?")
+        return
+    amanha = dt.hour >= 20  # de noite, pergunta sobre amanhã
+    chance = _chance_de_chuva(dados["weather"][1 if amanha else 0])
+    quando = "amanhã" if amanha else "hoje"
+    if chance >= 60:
+        falar(f"Deve chover {quando}, Senhor: {chance} por cento de chance. Leve o guarda-chuva.")
+    elif chance >= 30:
+        falar(f"Talvez chova {quando}, Senhor: {chance} por cento de chance.")
+    else:
+        falar(f"Não deve chover {quando}, Senhor.")
+
+
+# --------------------------------- AGENDA ---------------------------------
+def _sem_acento(texto):
+    return "".join(c for c in unicodedata.normalize("NFD", texto.lower()) if unicodedata.category(c) != "Mn")
+
+
+def agenda_do_dia(dt):
+    """Compromissos de uma data (todo dia + dia da semana + datas). None se não tem agenda.json."""
+    try:
+        with open(AGENDA, encoding="utf-8") as f:
+            agenda = json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as e:
+        print(f"⚠ não consegui ler {AGENDA}: {e}")
+        return None
+    if not isinstance(agenda, dict):
+        return None
+    semana = {_sem_acento(k).split("-")[0]: v for k, v in (agenda.get("toda_semana") or {}).items()}
+    hoje = _sem_acento(DIAS_DA_SEMANA[dt.weekday()]).split("-")[0]
+    itens = list(agenda.get("todo_dia") or []) + list(semana.get(hoje) or [])
+    itens += list((agenda.get("datas") or {}).get(dt.strftime("%Y-%m-%d")) or [])
+    return [str(i) for i in itens if str(i).strip()]
+
+
+def _juntar(itens):
+    return " e ".join([", ".join(itens[:-1]), itens[-1]]) if len(itens) > 1 else itens[0]
+
+
+def agenda_falada(dt, quando="hoje"):
+    """'Hoje você tem: aula, e prova.' / 'Agenda livre hoje.' / None sem agenda.json."""
+    itens = agenda_do_dia(dt)
+    if itens is None:
+        return None
+    if not itens:
+        return f"Agenda livre {quando}."
+    return f"{quando.capitalize()} você tem: {_juntar(itens)}."
+
+
+def agenda(dt, amanha=False):
+    alvo, quando = (dt + timedelta(days=1), "amanhã") if amanha else (dt, "hoje")
+    texto = agenda_falada(alvo, quando)
+    if texto is None:
+        print(f"💡 crie {AGENDA} (copie o agenda.exemplo.json e escreva os seus compromissos)")
+        falar("Senhor, a sua agenda ainda não existe. Copie o arquivo agenda ponto exemplo para agenda ponto json.")
+        return
+    falar(f"Senhor, {texto[0].lower()}{texto[1:]}")

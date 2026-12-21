@@ -1,0 +1,25 @@
+{
+  "_como_usar": "Copie este arquivo para agenda.json e escreva do jeito que a Iris deve falar.",
+  "todo_dia": [
+    "uma lição do freeCodeCamp"
+  ],
+  "toda_semana": {
+    "segunda": [
+      "aula na faculdade, às sete da noite"
+    ],
+    "quarta": [
+      "aula na faculdade, às sete da noite"
+    ],
+    "sábado": [
+      "revisar a semana"
+    ]
+  },
+  "datas": {
+    "2026-12-22": [
+      "prova de Banco de Dados"
+    ],
+    "2027-01-10": [
+      "entregar o projeto"
+    ]
+  }
+}

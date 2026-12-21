@@ -48,6 +48,11 @@ VOZ_KOKORO_INGLES = "af_heart"  # voz da Kokoro pra ler em inglês
 PALAVRAS = os.path.join(PASTA, "palavras.json")  # a sua lista de palavras em inglês (pode editar)
 LIMITE_LEITURA = 1500     # máximo de letras lidas da área de transferência
 
+# ------------------------------- BOM DIA -------------------------------
+CIDADE = ""               # ex.: "Recife". Vazio = o wttr.in descobre pela sua internet
+CLIMA_URL = "https://wttr.in/{cidade}?format=j1&lang=pt"  # endereço fixo; só a CIDADE (daqui) entra nele
+AGENDA = os.path.join(PASTA, "agenda.json")  # a sua agenda (fica fora do git). Modelo: agenda.exemplo.json
+
 # ------------------------------- MODO JOGO -------------------------------
 MINECRAFT_CMD = None      # ex.: ["flatpak", "run", "com.mojang.Minecraft"]. None = detecta sozinho
 FECHAR_NO_MODO_JOGO = {   # nome falado -> nome do processo (o que o "pkill -x" procura)

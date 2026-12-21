@@ -827,6 +827,91 @@ cenario("tô saindo (dry-run): não tranca", [(1, "íris tô saindo", .95)], ["A
         saida=["loginctl lock-session  (NÃO executado)"], log_nao_tem=["loginctl"])
 cenario("voltei sem ter saído", [(1, "íris voltei", .95)], ["Bem-vindo, Senhor."])
 
+# ================================ BOM DIA ================================
+import http.server  # noqa: E402
+import threading  # noqa: E402
+
+
+class SiteDoClima(http.server.BaseHTTPRequestHandler):
+    """Um wttr.in falso, só no próprio PC (127.0.0.1), pra testar a busca de verdade pela rede."""
+    pedidos = []
+
+    def do_GET(self):
+        SiteDoClima.pedidos.append(self.path)
+        with open(os.path.join(AQUI, "dados", "clima.json"), "rb") as f:
+            corpo = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def log_message(self, *args):
+        pass
+
+
+SERVIDOR_CLIMA = http.server.HTTPServer(("127.0.0.1", 0), SiteDoClima)
+threading.Thread(target=SERVIDOR_CLIMA.serve_forever, daemon=True).start()
+CLIMA_FALSO = f"http://127.0.0.1:{SERVIDOR_CLIMA.server_port}/{{cidade}}?format=j1&lang=pt"
+AGENDA_TESTE = os.path.join(FAKES, "agenda.json")
+I.rotina.AGENDA = AGENDA_TESTE
+
+
+def clima_e_agenda(internet=True, agenda=True):
+    def preparar():
+        I.rotina._clima.update(quando=0.0, dados=None)
+        I.rotina.CLIMA_URL = CLIMA_FALSO if internet else "http://127.0.0.1:9/{cidade}"
+        if os.path.exists(AGENDA_TESTE):
+            os.remove(AGENDA_TESTE)
+        if agenda:
+            arquivo("agenda.json", json.dumps({"todo_dia": ["uma lição do freeCodeCamp"],
+                                               "toda_semana": {"segunda": ["aula na faculdade"],
+                                                               "terça": ["inglês"]},
+                                               "datas": {"2026-12-21": ["prova de Banco de Dados"]}}))
+    return preparar
+
+
+BOM_DIA = clima_e_agenda()
+cenario("bom dia: hora, data, clima e agenda", [(1, "íris bom dia", .95)],
+        ["Bom dia, Senhor. São sete e quinze.", "Hoje é segunda-feira, vinte e um de dezembro.",
+         "Agora em Recife faz 27 graus, parcialmente nublado. Máxima de 30 e mínima de 24, com 70 por cento de "
+         "chance de chuva.", "Hoje você tem: uma lição do freeCodeCamp, aula na faculdade e prova de Banco de Dados.",
+         "Tenha um ótimo dia, Senhor."], antes=lambda: (BOM_DIA(), hora("21/12 07:15")))
+cenario("bom dia sem internet e sem agenda: fala o resto", [(1, "íris bom dia", .95)],
+        ["Bom dia, Senhor. São sete e quinze.", "Hoje é segunda-feira"], nao_falou=["graus", "você tem"],
+        antes=lambda: (clima_e_agenda(internet=False, agenda=False)(), hora("21/12 07:15")))
+cenario("boa noite (de noite): resumo de amanhã + despertador",
+        [(1, "íris me acorda às seis", .95), (3, "íris boa noite", .95)],
+        ["Boa noite, Senhor. São vinte e três horas.",
+         "Amanhã em Recife: ensolarado, máxima de 31 e mínima de 23 graus, sem previsão de chuva.",
+         "Amanhã você tem: uma lição do freeCodeCamp e inglês.",
+         "O despertador está marcado para amanhã, às seis horas.", "Descanse, Senhor."], nao_falou=["Hoje é"],
+        antes=lambda: (BOM_DIA(), hora("21/12 23:00")))
+cenario("que horas são", [(1, "íris que horas são", .95)], ["São vinte e duas horas, Senhor."])
+cenario("que horas (uma hora)", [(1, "íris horas", .95)], ["É uma hora, Senhor."], antes=lambda: hora("22/12 01:00"))
+cenario("que dia é hoje", [(1, "íris que dia é hoje", .95)], ["Hoje é segunda-feira, vinte e um de dezembro, Senhor."])
+cenario("dia primeiro", [(1, "íris que dia é", .95)], ["Hoje é sexta-feira, primeiro de janeiro, Senhor."],
+        antes=lambda: (AGORA.__setitem__(0, datetime(2027, 1, 1, 9).timestamp())))
+cenario("previsão do tempo", [(1, "íris previsão do tempo", .95)],
+        ["Senhor, agora em Recife faz 27 graus, parcialmente nublado."], antes=BOM_DIA)
+cenario("previsão de amanhã", [(1, "íris previsão de amanhã", .95)], ["Senhor, amanhã em Recife: ensolarado"],
+        antes=BOM_DIA)
+cenario("vai chover (de dia)", [(1, "íris vai chover", .95)],
+        ["Deve chover hoje, Senhor: 70 por cento de chance. Leve o guarda-chuva."],
+        antes=lambda: (BOM_DIA(), hora("21/12 10:00")))
+cenario("clima sem internet", [(1, "íris clima", .95)], ["Senhor, não consegui ver o clima agora."],
+        antes=clima_e_agenda(internet=False))
+cenario("agenda de amanhã", [(1, "íris agenda de amanhã", .95)],
+        ["Senhor, amanhã você tem: uma lição do freeCodeCamp e inglês."], antes=BOM_DIA)
+cenario("agenda sem o arquivo: explica como criar", [(1, "íris agenda", .95)], ["a sua agenda ainda não existe"],
+        antes=clima_e_agenda(agenda=False), saida=["agenda.exemplo.json"])
+teste("o clima usa o endereço fixo e guarda a resposta 30 min", lambda ir: (
+    BOM_DIA(), SiteDoClima.pedidos.clear(), I.rotina.clima_falado(), I.rotina.clima_falado(),
+    _igual(SiteDoClima.pedidos, ["/?format=j1&lang=pt"])))
+teste("agenda.exemplo.json é um JSON válido", lambda ir: (
+    setattr(I.rotina, "AGENDA", os.path.join(os.path.dirname(AQUI), "agenda.exemplo.json")),
+    _igual(I.rotina.agenda_do_dia(datetime(2026, 12, 21)), ["uma lição do freeCodeCamp", "aula na faculdade, às sete da noite"]),
+    setattr(I.rotina, "AGENDA", AGENDA_TESTE)))
+
 # =============================== GRAMÁTICA ===============================
 class ModeloFalso:  # conhece todas as palavras
     def vosk_model_find_word(self, palavra):

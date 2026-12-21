@@ -110,6 +110,17 @@ _frases("modo_jogo", "modo jogo", "vamos jogar", "bora jogar", "hora de jogar")
 _frases("modo_cinema", "modo cinema", "modo filme", "hora do filme", "vamos ver um filme")
 _frases("sair", "tô saindo", "estou saindo", "vou sair", "já volto", "fui", "tchau", "até mais")
 _frases("voltei", "voltei", "cheguei", "já voltei", "estou de volta", "tô de volta")
+_frases("resumo", "bom dia", "bom dia iris", arg="dia")
+_frases("resumo", "boa tarde", "boa tarde iris", arg="tarde")
+_frases("resumo", "boa noite", "boa noite iris", arg="noite")
+_frases("horas", "que horas são", "que horas", "horas", "me diz as horas")
+_frases("data", "que dia é hoje", "que dia é", "data de hoje", "qual é a data")
+_frases("clima", "clima", "como está o clima", "previsão do tempo", "como está o tempo", "qual a previsão", arg=False)
+_frases("clima", "previsão de amanhã", "clima de amanhã", "como vai estar amanhã", arg=True)
+_frases("chover", "vai chover", "vai chover hoje", "vai chover amanhã")
+_frases("agenda", "agenda", "minha agenda", "agenda de hoje", "o que tenho hoje", "compromissos",
+        "compromissos de hoje", arg=False)
+_frases("agenda", "agenda de amanhã", "o que tenho amanhã", "compromissos de amanhã", arg=True)
 _frases("minecraft", "abrir maine craft", "abrir o maine craft", "jogar maine craft")
 
 # --------------------------------- PC ----------------------------------

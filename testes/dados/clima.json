@@ -1,0 +1,10 @@
+{
+  "current_condition": [{"temp_C": "27", "weatherDesc": [{"value": "Partly cloudy"}], "lang_pt": [{"value": "Parcialmente nublado"}]}],
+  "nearest_area": [{"areaName": [{"value": "Recife"}]}],
+  "weather": [
+    {"maxtempC": "30", "mintempC": "24", "hourly": [{"chanceofrain": "10"}, {"chanceofrain": "70"}, {"chanceofrain": "20"}]},
+    {"maxtempC": "31", "mintempC": "23", "hourly": [{"chanceofrain": "0", "lang_pt": [{"value": "Sol"}]},
+                                                    {"chanceofrain": "5", "lang_pt": [{"value": "Ensolarado"}]},
+                                                    {"chanceofrain": "0", "lang_pt": [{"value": "Céu limpo"}]}]}
+  ]
+}
