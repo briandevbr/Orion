@@ -17,6 +17,10 @@ WAKE = "iris"
 # Respostas quando a Iris pede confirmação ("Confirma, Senhor?")
 SIM = ["sim", "pode", "confirmo", "pode sim", "sim pode"]
 NAO = ["não", "cancela", "cancelar", "não quero"]
+# "Iscas": palavras que soam parecido com "sim". Ficam na gramática da confirmação pra absorver
+# o que NÃO é um sim ("assim", "cinco", "sinto"...). Elas não confirmam nada: só cancelam.
+ISCAS = ["assim", "cinco", "sinto", "senha", "sei", "seis", "saindo", "isso", "se", "sério", "sem", "tá bom",
+         "muito", "lá", "sinceramente", "sempre", "silêncio", "cena", "sino", "seu"]
 
 # Frase (do jeito que você fala) -> (ação, argumento)
 COMANDOS = {}
@@ -37,8 +41,9 @@ _frases("que_musica", "que música é essa", "qual é essa música", "qual músi
         "que música está tocando", "o que está tocando", "nome da música", "que música é")
 
 # -------------------------------- VOLUME --------------------------------
+# Sem "cem": soa igual a "sim" e atrapalharia as confirmações. Pra 100%, diga "volume máximo".
 VOLUMES = {"dez": 10, "vinte": 20, "trinta": 30, "quarenta": 40, "cinquenta": 50, "sessenta": 60,
-           "setenta": 70, "oitenta": 80, "noventa": 90, "cem": 100}
+           "setenta": 70, "oitenta": 80, "noventa": 90}
 for _nome, _n in VOLUMES.items():
     _frases("volume", f"volume {_nome}", f"volume em {_nome}", f"volume {_nome} por cento", arg=_n)
 _frases("volume", "volume máximo", "volume no máximo", arg=100)
@@ -179,6 +184,17 @@ def interpretar(palavras, playlists):
 def resposta(palavras):
     """'sim' (e parecidos) -> True. Qualquer outra coisa -> False (cancela)."""
     return " ".join(palavras) in [normalizar(s) for s in SIM]
+
+
+def gramatica_confirmacao(modelo):
+    """Gramática pequena, de sim, não e iscas, usada enquanto a Iris espera a confirmação.
+    Com a lista grande, um "sim" curto vira outra palavra (ex.: "cinco", de "me acorda às cinco").
+    Medido com vozes de teste: 19 de 24 "sim" aceitos e 4 falsos em 51 (a gramática original: 8 e 10)."""
+    conhece = lambda frase: all(modelo.vosk_model_find_word(p) != -1 for p in frase.split())
+    wakes = [w for w in ("íris", "iris") if conhece(w)]
+    respostas = [r for r in SIM + NAO if conhece(r)]
+    iscas = [i for i in ISCAS if conhece(i)]
+    return list(dict.fromkeys(wakes + respostas + [f"{w} {r}" for w in wakes for r in respostas] + iscas)) + ["[unk]"]
 
 
 def montar_gramatica(modelo, playlists):

@@ -956,6 +956,18 @@ conferir("gramática tem todas as frases (com e sem 'íris')", [f"faltou: {falta
 acoes = I.Iris(PL).acoes()
 sem_acao = sorted({a for a, _ in frases.COMANDOS.values()} - set(acoes))
 conferir("toda frase leva a uma ação que existe", [f"sem ação: {sem_acao}"] if sem_acao else [])
+gc = frases.gramatica_confirmacao(ModeloFalso())
+esperado = set(["íris", "iris", "[unk]"] + frases.SIM + frases.NAO + frases.ISCAS
+               + [f"{w} {r}" for w in ("íris", "iris") for r in frases.SIM + frases.NAO])
+conferir("gramática da confirmação: só sim, não, iscas e 'íris'", [] if set(gc) == esperado else [f"veio: {gc}"])
+iscas_que_confirmam = [i for i in frases.ISCAS if frases.resposta(frases.normalizar(i).split())]
+conferir("nenhuma isca confirma nada", [f"confirmam: {iscas_que_confirmam}"] if iscas_que_confirmam else [])
+cenario("isca na confirmação cancela ('cinco' não é 'sim')", [(1, "íris reiniciar", .95), (3, "cinco", 1)],
+        ["Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
+# Palavras que soam como "sim" ou "não" fazem a confirmação errar: nenhuma frase pode ter elas
+PARECIDAS = {"cem", "sem", "assim", "nao e", "mao", "pao"}
+perigosas = sorted({p for c in frases.COMANDOS for p in frases.normalizar(c).split() if p in PARECIDAS})
+conferir("nenhuma palavra parecida com 'sim' na gramática", [f"tem: {perigosas}"] if perigosas else [])
 
 modelo_dir = os.path.join(os.path.dirname(AQUI), "modelo")
 try:
@@ -965,7 +977,7 @@ try:
 except ImportError:
     modelo = None
 if modelo:
-    desconhecidas = [c for c in list(frases.COMANDOS) + frases.SIM + frases.NAO
+    desconhecidas = [c for c in list(frases.COMANDOS) + frases.SIM + frases.NAO + frases.ISCAS
                      if any(modelo.vosk_model_find_word(p) == -1 for p in c.split())]
     conferir("o modelo Vosk conhece todas as palavras das frases",
              [f"o modelo não conhece: {desconhecidas}"] if desconhecidas else [])

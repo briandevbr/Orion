@@ -101,7 +101,8 @@ import voz  # noqa: E402
 from ajustes import (ABAIXAR_MUSICA, BLOCO, CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA,  # noqa: E402
                      FATOR_ABAIXAR, LOG, MODELO, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
                      VOLUME_DESPERTADOR)
-from frases import COMANDOS, WAKE, interpretar, montar_gramatica, normalizar, resposta  # noqa: E402
+from frases import (COMANDOS, WAKE, gramatica_confirmacao, interpretar, montar_gramatica, normalizar,  # noqa: E402
+                    resposta)
 from voz import apitar, falar  # noqa: E402
 
 # Ações que só rodam depois de um "sim": ação -> (pergunta, o que continua igual se cancelar)
@@ -238,7 +239,7 @@ class Iris:
             self.estado = "parado"
             acao, arg = self.pendente
             if resposta(resto):
-                print("✅ confirmado")
+                print(f"✅ confirmado (ouvi: {' '.join(f'{p}({c:.2f})' for p, c in itens)})")
                 self.fazer(acao, arg)
                 self.limpar_audio()  # joga fora o que gravou enquanto a ação rodava
             else:  # "não" ou qualquer outra coisa cancela
@@ -505,9 +506,15 @@ class Arquivo:
 
 
 # ----------------------------------- MAIN -----------------------------------
-def rodar(fonte, rec, iris):
+def rodar(fonte, rec_comandos, iris, rec_confirma=None):
+    """rec_confirma (opcional): o reconhecedor só de sim/não, usado enquanto ela espera a confirmação."""
+    rec = rec_comandos
     for dados in fonte:
         iris.t += len(dados) / 2 / TAXA
+        certo = rec_confirma if rec_confirma and iris.estado == "confirmando" else rec_comandos
+        if certo is not rec:  # mudou de estado: troca de reconhecedor e começa do zero
+            rec = certo
+            rec.Reset()
         if rec.AcceptWaveform(dados):
             resultado = rec.Result()
             if iris.so_ouvir and json.loads(resultado).get("text") and not ler_resultado(resultado):
@@ -551,8 +558,11 @@ def main():
     modelo = Model(MODELO)
     if USAR_GRAMATICA:
         rec = KaldiRecognizer(modelo, TAXA, json.dumps(montar_gramatica(modelo, playlists), ensure_ascii=False))
+        rec_confirma = KaldiRecognizer(modelo, TAXA, json.dumps(gramatica_confirmacao(modelo), ensure_ascii=False))
+        rec_confirma.SetWords(True)
     else:
         rec = KaldiRecognizer(modelo, TAXA)
+        rec_confirma = None
     rec.SetWords(True)
 
     fonte = Arquivo(args.arquivo) if args.arquivo else Microfone()
@@ -560,6 +570,8 @@ def main():
     def limpar_audio():
         fonte.descartar()
         rec.Reset()
+        if rec_confirma:
+            rec_confirma.Reset()
 
     iris = Iris(playlists, dry_run=args.dry_run, so_ouvir=args.ouvir, limpar_audio=limpar_audio)
     if not args.ouvir:
@@ -568,7 +580,7 @@ def main():
     print(f"🟢 Iris pronta ({time.strftime('%d/%m %H:%M')}) | modo: {modo} | playlists: {', '.join(playlists) or 'nenhuma'}")
     falar("Iris pronta, Senhor.")
     try:
-        rodar(fonte, rec, iris)
+        rodar(fonte, rec, iris, rec_confirma)
     except KeyboardInterrupt:
         print("\n👋 Iris desligada.")
     finally:
