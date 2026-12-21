@@ -258,6 +258,13 @@ def qual_volume():
         falar(f"O volume está em {atual} por cento, Senhor.")
 
 
+def garantir_som(minimo):
+    """Pro despertador: tira do mudo e sobe o volume se estiver baixo demais."""
+    atual = volume_atual()
+    if no_mudo() or (atual is not None and atual < minimo):
+        _mudar_volume(max(minimo, atual or 0))
+
+
 def mudo():
     """Fala antes de silenciar: no mudo a própria Iris também fica sem voz."""
     falar("Silenciando, Senhor. Para voltar, diga Iris, voltar o som.")

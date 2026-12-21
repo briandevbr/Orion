@@ -49,6 +49,21 @@ _frases("qual_volume", "qual é o volume", "qual o volume", "que volume é esse"
 _frases("mudo", "mudo", "ficar mudo", "modo mudo", "silêncio", "silenciar")
 _frases("tirar_mudo", "tirar do mudo", "voltar o som", "ligar o som", "som de volta")
 
+# ------------------------------ DESPERTADOR ------------------------------
+HORAS = {"uma": 1, "duas": 2, "três": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8, "nove": 9,
+         "dez": 10, "onze": 11, "doze": 12}
+for _prefixo in ("me acorda às", "despertador às", "despertador para as"):
+    for _hora, _h in HORAS.items():
+        for _min, _m in (("", 0), (" e quinze", 15), (" e meia", 30)):
+            for _per, _p in (("", None), (" da manhã", "manha"), (" da madrugada", "manha"),
+                             (" da tarde", "tarde"), (" da noite", "noite")):
+                _frases("despertador", f"{_prefixo} {_hora}{_min}{_per}", arg=(_h, _m, _p))
+_frases("cancelar_despertador", "cancelar despertador", "cancelar o despertador", "desligar despertador",
+        "desligar o despertador", "tirar o despertador", "já acordei")
+_frases("qual_despertador", "quando é o despertador", "que horas é o despertador", "despertador")
+_frases("soneca", "soneca", "mais cinco minutos", arg=5)
+_frases("soneca", "mais dez minutos", arg=10)
+
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")
 _frases("telas", "estender tela", "estender as telas", arg="estender")

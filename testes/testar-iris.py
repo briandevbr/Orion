@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(AQUI))
@@ -22,6 +23,12 @@ import voz  # noqa: E402
 FAKES = os.environ["IRIS_FAKES"]
 PL = {"treino": {"nome": "treino", "uri": "spotify:playlist:" + "A" * 22}}
 FALAS = []
+AGORA = [0.0]  # relógio falso da Iris (o despertador usa a hora de verdade)
+
+
+def hora(texto):
+    """'21/12 22:00' -> põe o relógio falso nessa hora."""
+    AGORA[0] = datetime.strptime(f"2026/{texto}", "%Y/%d/%m %H:%M").timestamp()
 resultados = []
 
 
@@ -71,6 +78,9 @@ def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_t
     arquivo("volume", "50")
     arquivo("mudo", "no")
     arquivo("sink-inputs.json", "[]")
+    if os.path.exists(os.environ["IRIS_ESTADO"]):
+        os.remove(os.environ["IRIS_ESTADO"])
+    hora("21/12 22:00")
     FALAS.clear()
     velho = {k: os.environ.get(k) for k in (ambiente or {})}
     os.environ.update(ambiente or {})
@@ -79,7 +89,7 @@ def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_t
         with contextlib.redirect_stdout(tela):
             if antes:
                 antes()
-            ir = I.Iris(PL, dry_run=dry)
+            ir = I.Iris(PL, dry_run=dry, agora=lambda: AGORA[0])
             for t, frase, conf in falas:
                 ir.t = t
                 ir.passou_tempo()
@@ -266,6 +276,118 @@ teste("confirmação: só devolve depois da resposta", lambda ir: (
     ir.som_de_volta(fim_da_conversa=True), _sem(DEVOLVE),
     setattr(ir, "t", 3), ir.ouviu([("nao", 1)]), ir.som_de_volta(fim_da_conversa=True), _com(DEVOLVE)))
 
+
+# ============================== DESPERTADOR ==============================
+def estado_iris():
+    try:
+        with open(os.environ["IRIS_ESTADO"], encoding="utf-8") as f:
+            return json.load(f)
+    except OSError:
+        return {}
+
+
+def marcado_para(texto):
+    quando = estado_iris().get("despertador")
+    achou = datetime.fromtimestamp(quando).strftime("%d/%m %H:%M") if quando else None
+    assert achou == texto, f"despertador: esperava {texto}, ficou {achou}"
+
+
+def _sem_despertador(ir):
+    assert ir.relogio.quando("despertador") is None and estado_iris().get("despertador") is None, "não cancelou"
+
+
+def _nao_falou(trecho):
+    assert not any(trecho in f for f in FALAS), f"não devia falar {trecho!r} agora"
+
+
+def horas_por_extenso():
+    h = I.relogio.hora_falada
+    for (hh, mm), esperado in {(6, 0): "seis horas", (1, 0): "uma hora", (2, 30): "duas e meia",
+                                (0, 15): "meia-noite e quinze", (12, 0): "meio-dia", (13, 5): "treze e cinco",
+                                (21, 42): "vinte e uma e quarenta e dois", (0, 0): "meia-noite"}.items():
+        assert h(hh, mm) == esperado, f"{hh}:{mm} -> {h(hh, mm)!r}, esperava {esperado!r}"
+    assert I.relogio.as_horas(1, 0) == "à uma hora" and I.relogio.as_horas(12, 0) == "ao meio-dia"
+
+
+teste("horas por extenso", lambda ir: horas_por_extenso())
+teste("me acorda às seis (22h): amanhã de manhã", lambda ir: (
+    ir.ouviu([(w, .95) for w in "iris me acorda as seis".split()]), marcado_para("22/12 06:00")),
+    falou=["Despertador marcado para amanhã, às seis horas, Senhor."])
+teste("me acorda às seis (10h): hoje às 18h", lambda ir: (
+    hora("21/12 10:00"), ir.ouviu([(w, .95) for w in "iris me acorda as seis".split()]), marcado_para("21/12 18:00")),
+    falou=["Despertador marcado para hoje, às dezoito horas, Senhor."])
+teste("às seis da manhã (10h): amanhã", lambda ir: (
+    hora("21/12 10:00"), ir.ouviu([(w, .95) for w in "iris me acorda as seis da manha".split()]),
+    marcado_para("22/12 06:00")), falou=["amanhã, às seis horas"])
+teste("despertador às sete e meia da noite", lambda ir: (
+    hora("21/12 10:00"), ir.ouviu([(w, .95) for w in "iris despertador as sete e meia da noite".split()]),
+    marcado_para("21/12 19:30")), falou=["hoje, às dezenove e meia"])
+
+
+def toca_na_hora(ir):
+    ir.ouviu([(w, .95) for w in "iris me acorda as seis".split()])
+    hora("22/12 05:59")
+    ir.relogio_bate()
+    assert not any("acordar" in f for f in FALAS), "tocou antes da hora"
+    hora("22/12 06:00")
+    ir.relogio_bate()
+    assert estado_iris().get("despertador") is None, "o despertador não saiu do arquivo depois de tocar"
+
+
+teste("o despertador toca na hora, com a playlist", toca_na_hora,
+      falou=["Bom dia, Senhor. São seis horas. Hora de acordar.", "Tocando a playlist treino, Senhor."],
+      log_tem=["OpenUri"])
+teste("despertador sobe o volume se estiver no mudo", lambda ir: (
+    arquivo("mudo", "yes"), arquivo("volume", "10"), ir.marcar_despertador(6, 0, None), hora("22/12 06:00"),
+    ir.relogio_bate(), conferir_estado("mudo", "no"), conferir_estado("volume", "40")), falou=["Hora de acordar."])
+
+
+def soneca(ir):
+    ir.marcar_despertador(6, 0, None)
+    hora("22/12 06:00")
+    ir.relogio_bate()
+    ir.ouviu([(w, .95) for w in "iris mais cinco minutos".split()])
+    assert "Player.Pause" in log(), "a soneca não pausou a música"
+    marcado_para("22/12 06:05")
+    FALAS.clear()
+    hora("22/12 06:05")
+    ir.relogio_bate()
+    assert any("Hora de acordar" in f for f in FALAS), "não tocou de novo depois da soneca"
+
+
+teste("soneca: pausa e toca de novo em 5 min", soneca)
+teste("soneca sem despertador tocando", lambda ir: ir.ouviu([("iris", .95), ("soneca", 1)]),
+      falou=["Senhor, o despertador não está tocando."])
+teste("cancelar despertador", lambda ir: (
+    ir.marcar_despertador(6, 0, None), ir.ouviu([(w, .95) for w in "iris cancelar o despertador".split()]),
+    _sem_despertador(ir)), falou=["Despertador cancelado, Senhor."])
+
+
+teste("desligar o despertador tocando: pausa a música", lambda ir: (
+    ir.marcar_despertador(6, 0, None), hora("22/12 06:00"), ir.relogio_bate(),
+    ir.ouviu([(w, .95) for w in "iris desligar o despertador".split()]), _com("Player.Pause")),
+    falou=["Despertador desligado, Senhor."])
+teste("cancelar sem despertador", lambda ir: ir.ouviu([(w, .95) for w in "iris cancelar despertador".split()]),
+      falou=["Senhor, não tem despertador marcado."])
+teste("quando é o despertador", lambda ir: (
+    ir.marcar_despertador(7, 15, "manha"), ir.ouviu([(w, .95) for w in "iris quando e o despertador".split()])),
+    falou=["O despertador está marcado para amanhã, às sete e quinze, Senhor."])
+teste("não toca no meio de uma conversa", lambda ir: (
+    ir.marcar_despertador(6, 0, None), ir.ouviu([("iris", .95)]), hora("22/12 06:00"), ir.relogio_bate(),
+    _nao_falou("Hora de acordar")))
+
+
+def reinicio(ir, minutos_atras, deve_tocar):
+    hora("22/12 06:00")
+    arquivo("estado.json", json.dumps({"despertador": AGORA[0] - minutos_atras * 60}))
+    ir.carregar_estado()
+    ir.relogio_bate()
+    tocou = any("Hora de acordar" in f for f in FALAS)
+    assert tocou == deve_tocar, f"{'não tocou' if deve_tocar else 'tocou'} depois de reiniciar a Iris"
+
+
+teste("reiniciou a Iris 10 min depois da hora: toca", lambda ir: reinicio(ir, 10, True))
+teste("reiniciou 2 h depois: descarta", lambda ir: reinicio(ir, 120, False))
 
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):

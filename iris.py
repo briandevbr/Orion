@@ -8,6 +8,8 @@ Fale sempre "Iris" antes do comando:
   "Iris, que música é essa?"      -> fala o nome da música e do artista
   "Iris, próxima" / "Iris, voltar"
   "Iris, volume trinta"           -> 30% ("aumentar o volume", "diminuir o volume", "mudo", "voltar o som")
+  "Iris, me acorda às seis"       -> despertador com playlist ("às sete e meia da manhã", "soneca",
+                                     "cancelar despertador", "quando é o despertador")
   "Iris, desligar o computador"   -> pergunta "Confirma?" e espera "sim" ou "não" (10 s).
                                      No "sim", abre a barra DESLIGANDO do Super+End (dotfiles)
   "Iris, espelhar tela"           -> telas, pelo mesmo script do Super+P (dotfiles).
@@ -29,7 +31,8 @@ Os arquivos:
   ajustes.py   tudo o que dá pra mudar (confiança, voz, sites...)
   frases.py    a lista fixa de frases que ela entende
   voz.py       a voz (Kokoro, espeak-ng)
-  musica.py    o Spotify
+  musica.py    o Spotify e o volume
+  relogio.py   horas por extenso, despertador e tudo o que tem hora marcada
   sistema.py   desligar, telas e sites
 
 Uso:
@@ -50,15 +53,18 @@ import sys
 import threading
 import time
 import wave
+from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # os outros arquivos da Iris moram aqui
 
 import musica  # noqa: E402
+import relogio  # noqa: E402
 import sistema  # noqa: E402
 from ajustes import (ABAIXAR_MUSICA, BLOCO, CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA,  # noqa: E402
-                     FATOR_ABAIXAR, LOG, MODELO, TAXA, USAR_GRAMATICA)
+                     FATOR_ABAIXAR, LOG, MODELO, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
+                     VOLUME_DESPERTADOR)
 from frases import WAKE, interpretar, montar_gramatica, normalizar, resposta  # noqa: E402
-from voz import falar  # noqa: E402
+from voz import apitar, falar  # noqa: E402
 
 # Ações que só rodam depois de um "sim": ação -> (pergunta, o que continua igual se cancelar)
 CONFIRMAR = {
@@ -80,7 +86,7 @@ def ler_resultado(js):
 class Iris:
     """parado -> (ouviu 'Iris') -> esperando -> executa | ação perigosa -> confirmando -> sim/não/tempo."""
 
-    def __init__(self, playlists, dry_run=False, so_ouvir=False, limpar_audio=lambda: None):
+    def __init__(self, playlists, dry_run=False, so_ouvir=False, limpar_audio=lambda: None, agora=time.time):
         self.playlists = playlists
         self.dry_run = dry_run
         self.so_ouvir = so_ouvir
@@ -92,6 +98,8 @@ class Iris:
         self.falas = self.ativacoes = 0
         self.abaixados = []               # sons abaixados enquanto ela ouve (ver ABAIXAR_MUSICA)
         self.abaixou_em = 0.0
+        self.relogio = relogio.Relogio(agora)  # despertador, pomodoro e avisos (hora de verdade)
+        self.despertou_em = None          # quando o despertador tocou (pra soneca)
 
     def acoes(self):
         """Ação -> o que fazer. É a ÚNICA ponte entre o que foi ouvido e o que roda no PC."""
@@ -110,6 +118,10 @@ class Iris:
             "telas": lambda arg: sistema.mudar_telas(arg, self.dry_run),
             "filmes": lambda arg: sistema.abrir_filmes(),
             "desligar": lambda arg: sistema.desligar(self.dry_run),
+            "despertador": lambda arg: self.marcar_despertador(*arg),
+            "cancelar_despertador": lambda arg: self.cancelar_despertador(),
+            "qual_despertador": lambda arg: self.qual_despertador(),
+            "soneca": lambda arg: self.soneca(arg),
         }
 
     def _falar(self, texto):
@@ -198,6 +210,87 @@ class Iris:
             print(f"⌛ {ESPERA_CONFIRMA:.0f} s sem resposta: {self.pendente[0]} cancelado")
             self._falar(f"Sem resposta, Senhor. {CONFIRMAR[self.pendente[0]][1]}")
             self.som_de_volta(fim_da_conversa=True)
+
+    # ------------------------------- RELÓGIO -------------------------------
+    def relogio_bate(self):
+        """Chamado o tempo todo pelo rodar(): roda o que tem hora marcada e fala os avisos.
+        Espera a Iris ficar parada, pra não atropelar uma conversa."""
+        if self.so_ouvir or self.estado != "parado":
+            return
+        aconteceu = False
+        for funcao in self.relogio.vencidos():
+            funcao()
+            aconteceu = True
+        while (texto := self.relogio.proximo_aviso()) is not None:
+            falar(texto)
+            aconteceu = True
+        if aconteceu:
+            self.limpar_audio()
+
+    def carregar_estado(self):
+        """Na largada: traz de volta o despertador marcado antes de a Iris fechar."""
+        quando = self.relogio.ler_estado().get("despertador")
+        if not isinstance(quando, (int, float)):
+            return
+        if quando < self.relogio.agora() - 30 * 60:  # passou faz mais de meia hora (PC desligado?)
+            print("⏰ o despertador que estava marcado já passou: descartado")
+            self.relogio.gravar_estado(despertador=None)
+            return
+        self.relogio.marcar("despertador", quando, self.tocar_despertador)
+        print(f"⏰ despertador marcado: {datetime.fromtimestamp(quando):%d/%m %H:%M}")
+
+    # ----------------------------- DESPERTADOR -----------------------------
+    def marcar_despertador(self, hora, minuto, periodo):
+        agora = self.relogio.agora_dt()
+        alvo = relogio.proximo_horario(hora, minuto, periodo, agora)
+        self.relogio.marcar("despertador", alvo.timestamp(), self.tocar_despertador)
+        self.relogio.gravar_estado(despertador=alvo.timestamp())
+        print(f"⏰ despertador: {alvo:%d/%m %H:%M}")
+        falar(f"Despertador marcado para {relogio.quando_falado(alvo, agora)}, Senhor.")
+
+    def tocar_despertador(self):
+        agora = self.relogio.agora_dt()
+        self.despertou_em = self.relogio.agora()
+        self.relogio.gravar_estado(despertador=None)
+        print(f"⏰ DESPERTADOR {agora:%H:%M}")
+        musica.garantir_som(VOLUME_DESPERTADOR)
+        apitar()
+        falar(f"{relogio.saudacao(agora.hour)}, Senhor. {relogio.frase_horas(agora)} Hora de acordar.")
+        nome = PLAYLIST_DESPERTADOR if PLAYLIST_DESPERTADOR in self.playlists else next(iter(self.playlists), None)
+        if nome:
+            musica.tocar(self.playlists[nome])
+        else:
+            apitar()
+
+    def cancelar_despertador(self):
+        tocando_agora = self.despertou_em and self.relogio.agora() - self.despertou_em < 30 * 60
+        self.despertou_em = None
+        if self.relogio.cancelar("despertador"):
+            self.relogio.gravar_estado(despertador=None)
+            falar("Despertador cancelado, Senhor.")
+        elif tocando_agora:
+            musica.pausar(falando=False)
+            falar("Despertador desligado, Senhor. Tenha um ótimo dia.")
+        else:
+            falar("Senhor, não tem despertador marcado.")
+
+    def qual_despertador(self):
+        quando = self.relogio.quando("despertador")
+        if quando is None:
+            falar("Nenhum despertador marcado, Senhor.")
+            return
+        alvo = datetime.fromtimestamp(quando)
+        falar(f"O despertador está marcado para {relogio.quando_falado(alvo, self.relogio.agora_dt())}, Senhor.")
+
+    def soneca(self, minutos):
+        if not (self.despertou_em and self.relogio.agora() - self.despertou_em < 30 * 60):
+            falar("Senhor, o despertador não está tocando.")
+            return
+        musica.pausar(falando=False)
+        alvo = self.relogio.agora_dt() + timedelta(minutes=minutos)
+        self.relogio.marcar("despertador", alvo.timestamp(), self.tocar_despertador)
+        self.relogio.gravar_estado(despertador=alvo.timestamp())
+        falar(f"Tudo bem, Senhor. Toco de novo em {relogio.extenso(minutos)} minutos.")
 
     # ---------- abaixar a música assim que ouve "Iris" (antes mesmo de você terminar a frase) ----------
     def parcial(self, js):
@@ -301,6 +394,7 @@ def rodar(fonte, rec, iris):
             iris.parcial(rec.PartialResult())
         iris.passou_tempo()
         iris.som_de_volta()
+        iris.relogio_bate()
     iris.ouviu(ler_resultado(rec.FinalResult()))
 
 
@@ -344,6 +438,8 @@ def main():
         rec.Reset()
 
     iris = Iris(playlists, dry_run=args.dry_run, so_ouvir=args.ouvir, limpar_audio=limpar_audio)
+    if not args.ouvir:
+        iris.carregar_estado()
     modo = "DIAGNÓSTICO (não executa nada)" if args.ouvir else ("dry-run" if args.dry_run else "normal")
     print(f"🟢 Iris pronta ({time.strftime('%d/%m %H:%M')}) | modo: {modo} | playlists: {', '.join(playlists) or 'nenhuma'}")
     falar("Iris pronta, Senhor.")

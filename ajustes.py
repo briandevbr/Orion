@@ -9,6 +9,7 @@ PASTA = os.path.dirname(os.path.abspath(__file__))
 MODELO = os.environ.get("IRIS_MODELO", os.path.join(PASTA, "modelo"))  # vosk-model-small-pt-0.3
 PLAYLISTS = os.path.join(PASTA, "playlists.json")
 LOG = os.path.join(PASTA, "iris.log")
+ESTADO = os.environ.get("IRIS_ESTADO", os.path.join(PASTA, "iris-estado.json"))  # despertador marcado
 KOKORO = os.path.join(PASTA, "kokoro")  # kokoro-v1.0.int8.onnx e voices-v1.0.bin
 
 # ---------------------------- RECONHECIMENTO ----------------------------
@@ -29,6 +30,10 @@ VELOCIDADE_KOKORO = 1.0   # 1.0 = normal; 1.2 = mais rápida
 SPOTIFY_CMD = None        # ex.: ["flatpak", "run", "com.spotify.Client"]. None = detecta sozinho
 DOTFILES = os.path.expanduser(os.environ.get("IRIS_DOTFILES", "~/dotfiles"))  # Super+End e Super+P
 SITE_FILMES = "https://web.gocine.app/"
+
+# ----------------------------- DESPERTADOR -----------------------------
+PLAYLIST_DESPERTADOR = None  # nome de uma playlist do playlists.json. None = a primeira da lista
+VOLUME_DESPERTADOR = 40      # se o som estiver no mudo ou abaixo disso, o despertador sobe pra esse volume
 
 # ------------------------- ÁUDIO (não precisa mudar) -------------------------
 TAXA = 16000              # 16 kHz, mono, 16 bits

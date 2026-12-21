@@ -5,3 +5,5 @@ iris.log
 *.wav
 modelo/
 kokoro/
+iris-estado.json
+iris-estado.json.tmp
