@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# FALSO: GPU Screen Recorder. Anota, e "grava" até receber SIGINT: aí cria o arquivo do -o e sai (como o de verdade).
+F=${ORION_FAKES:?}
+echo "gpu-screen-recorder $*" >> "$F/log"
+[ -n "${FAKE_GSR_FALHA:-}" ] && exit 1
+saida=""
+while [ $# -gt 0 ]; do [ "$1" = -o ] && saida=$2; shift; done
+trap 'echo "gpu-screen-recorder: SIGINT, salvo" >> "$F/log"; echo video > "$saida"; exit 0' INT
+trap 'echo "gpu-screen-recorder: SIGTERM" >> "$F/log"; exit 1' TERM
+for ((i = 0; i < 600; i++)); do sleep 0.05; done  # 30 s no máximo

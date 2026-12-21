@@ -156,6 +156,51 @@ def abrir_site(url, fala):
     return True
 
 
+def comando_app(app):
+    """O programa do app (se estiver no PATH) ou o Flatpak dele. None se não achou."""
+    if app.get("cmd") and shutil.which(app["cmd"][0]):
+        return list(app["cmd"])
+    if app.get("flatpak") and shutil.which("flatpak") and subprocess.run(
+            ["flatpak", "info", app["flatpak"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        return ["flatpak", "run", app["flatpak"]]
+    return None
+
+
+def abrir_app(app, cmd=None):
+    """Abre um app da lista APPS do ajustes.py. cmd = o comando já achado (VS Code, Spotify, Minecraft)."""
+    cmd = cmd or comando_app(app)
+    if not cmd:
+        falar(f"Senhor, não achei {app['nome']} instalado.")
+        return False
+    print(f"🚀 {' '.join(cmd)}")
+    falar(f"Abrindo {app['nome']}, Senhor.")
+    return abrir(cmd) is not None
+
+
+# --------------------------- DITADO (digitar o que você fala) ---------------------------
+def digitador():
+    """O programa que digita no Wayland do COSMIC: wtype (o melhor: digita acento) ou ydotool."""
+    for programa in ("wtype", "ydotool"):
+        if shutil.which(programa):
+            return programa
+    return None
+
+
+def digitar(texto):
+    """Digita o texto onde estiver o cursor. Só letras e espaços: NUNCA aperta Enter, Tab nem atalho."""
+    texto = "".join(c for c in texto if c.isprintable()).lstrip("-")
+    if not texto.strip():
+        return True
+    programa = digitador()
+    if not programa:
+        return False
+    cmd = ["wtype", texto] if programa == "wtype" else ["ydotool", "type", texto]
+    try:
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def abrir_filmes():
     """Abre o site de filmes e séries (SITE_FILMES)."""
     abrir_site(SITE_FILMES, "Abrindo o Gocine, Senhor.")

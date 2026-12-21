@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # FALSO: finge que o Spotify está instalado pelo Flatpak (e os apps de $FAKE_FLATPAKS);
-# "run" só anota e "abre" o Spotify falso.
+# "run" só anota e "abre" o Spotify falso; "run --command=X" roda o X falso (o gravador).
 F=${ORION_FAKES:?}
 echo "flatpak $*" >> "$F/log"
 case "$1" in
     info) [ "$2" = com.spotify.Client ] || [[ " ${FAKE_FLATPAKS:-} " == *" $2 "* ]] ;;
-    run) [ "$2" = com.spotify.Client ] && echo Paused > "$F/spotify"; exit 0 ;;
+    run) if [[ "$2" == --command=* ]]; then  # roda o programa de dentro do app (como filho, igual ao de verdade)
+             g="$F/bin/${2#--command=}"; [ -x "$g" ] || g="$F/${2#--command=}"; shift 3; "$g" "$@"; exit $?
+         fi
+         [ "$2" = com.spotify.Client ] && echo Paused > "$F/spotify"; exit 0 ;;
     *) exit 1 ;;
 esac

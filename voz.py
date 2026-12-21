@@ -3,12 +3,14 @@ Voz do Orion: a Kokoro (neural, masculina: VOZ_KOKORO) fala e o paplay toca.
 Sem a Kokoro, usa o espeak-ng; sem ele, o spd-say. Sem nada, só mostra no terminal e apita.
 """
 
+import contextlib
 import math
 import os
 import re
 import shutil
 import struct
 import subprocess
+import time
 import wave
 
 from ajustes import KOKORO, TAXA, VELOCIDADE_KOKORO, VELOCIDADE_VOZ, VOZ, VOZ_KOKORO, VOZ_KOKORO_INGLES
@@ -70,13 +72,41 @@ def voz_kokoro():
     return _kokoro or None
 
 
+# ------------- interromper: "chega", "já entendi"... ENQUANTO ele fala -------------
+escuta = None    # o orion.py põe aqui o ouvido das frases de parar (Escuta). None = não dá pra interromper
+_calado = False  # você mandou parar: o resto desta resposta não é falado (a ação continua)
+
+
+def liberar():
+    """Chamado a cada pedaço de áudio novo do microfone: a próxima resposta fala normalmente."""
+    global _calado
+    _calado = False
+
+
 def _tocar(tocador, caminho, segundos):
-    """Toca o WAV e espera acabar. O prazo cresce com o tamanho da fala (leituras longas)."""
+    """Toca o WAV e espera acabar. Enquanto toca, a escuta ouve se você mandou parar: aí a voz para
+    na hora. O prazo cresce com o tamanho da fala (leituras longas)."""
+    global _calado
     try:
-        subprocess.run([tocador, caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                       timeout=segundos + 15)
-    except subprocess.TimeoutExpired:
-        pass
+        proc = subprocess.Popen([tocador, caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return
+    prazo = time.monotonic() + segundos + 15
+    if escuta:
+        escuta.inicio()
+    while proc.poll() is None and time.monotonic() < prazo:
+        if escuta and escuta.ouviu_parar():  # espera até um bloco de áudio (0,125 s)
+            _calado = True
+            print("🤫 parei de falar (você pediu)")
+            break
+        if not escuta:
+            time.sleep(0.05)
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
 
 
 def falar_kokoro(texto, caminho, tocador, voz=VOZ_KOKORO, lingua="pt-br", velocidade=VELOCIDADE_KOKORO):
@@ -129,6 +159,7 @@ def lembrar(texto, lingua="pt"):
 
 def nova_resposta():
     """Chamado antes de cada comando: a resposta que acabou vira a 'anterior' (se teve alguma)."""
+    liberar()
     if _resposta:
         _anterior[:] = _resposta
         _resposta.clear()
@@ -138,13 +169,94 @@ def resposta_anterior():
     return list(_anterior)
 
 
-def falar(texto, lembrar_fala=True):
+# ------------- comandos emendados: UMA fala só no fim ("Música pausada e abrindo o Gocine") -------------
+_juntando = None  # [(texto, lembrar)] guardados enquanto o Orion faz vários comandos de uma fala
+PROPRIOS = {"Orion", "Spotify", "Gocine", "Minecraft", "VS", "YouTube", "Organize", "Notion", "GitHub", "OBS"}
+
+
+def _sem_senhor(texto):
+    """'Volume em 30 por cento, Senhor.' -> 'Volume em 30 por cento' (o resumo fala 'Senhor' uma vez só)."""
+    texto = re.sub(r",\s*Senhor(?=[.!?:,]|$)", "", texto.strip())
+    texto = re.sub(r"(^|(?<=[.!?]\s))Senhor,\s*(\w)", lambda m: m.group(1) + m.group(2).upper(), texto)
+    return texto.rstrip(" .!")
+
+
+def _minuscula(texto):
+    primeira = texto.split()[0] if texto.split() else ""
+    if primeira in PROPRIOS or not primeira[1:].islower():
+        return texto
+    return texto[0].lower() + texto[1:]
+
+
+def juntar(textos):
+    """Várias respostas -> um resumo. Curtas: 'A, b e c, Senhor.' Com frases dentro: 'A. B. C, Senhor.'"""
+    textos = list(dict.fromkeys(textos))
+    if len(textos) == 1:
+        return textos[0]
+    partes = [p for p in (_sem_senhor(t) for t in textos) if p]
+    if not partes:
+        return "Pronto, Senhor."
+    if all(not re.search(r"[.!?:;]", p) for p in partes):
+        texto = partes[0] if len(partes) == 1 else (
+            ", ".join([partes[0]] + [_minuscula(p) for p in partes[1:-1]]) + " e " + _minuscula(partes[-1]))
+    else:
+        texto = ". ".join(p[0].upper() + p[1:] for p in partes)
+    return texto if texto.endswith("?") else f"{texto}, Senhor."
+
+
+def juntar_lista(itens):
+    """['a', 'b', 'c'] -> 'a, b e c'."""
+    itens = list(itens)
+    return itens[0] if len(itens) == 1 else ", ".join(itens[:-1]) + " e " + itens[-1]
+
+
+@contextlib.contextmanager
+def juntando_falas():
+    """Dentro do with, as falas ficam guardadas; o soltar() fala o resumo de uma vez."""
+    global _juntando
+    _juntando = []
+    try:
+        yield
+    finally:
+        soltar()
+        _juntando = None
+
+
+def soltar(depois=()):
+    """Fala agora o resumo do que foi guardado, mais frases que vão no fim (pergunta, 'não entendi')."""
+    global _juntando
+    guardadas, _juntando = (_juntando or []), ([] if _juntando is not None else None)
+    textos = ([juntar([t for t, _ in guardadas])] if guardadas else []) + [d for d in depois if d]
+    if not textos:
+        return
+    texto = " ".join(textos)
+    print(f"{'🤫' if _calado else '🔊'} {texto}")
+    if any(lembra for _, lembra in guardadas) or (depois and not guardadas):
+        lembrar(texto)
+    if not _calado:
+        _dizer(texto)
+
+
+def falar(texto, lembrar_fala=True, agora=False):
     """Fala com a voz da Kokoro (neural): ela grava um WAV e o paplay toca.
     Sem a Kokoro, usa o espeak-ng; sem ele, o spd-say. Sem nada, só mostra no terminal e apita.
-    lembrar_fala=False: frases de conversa ("Pode falar", "Não entendi") que o "repete" pula."""
-    print(f"🔊 {texto}")
+    lembrar_fala=False: frases de conversa ("Pode falar", "Não entendi") que o "repete" pula.
+    Em comandos emendados, a fala fica guardada pro resumo; agora=True fala já (ex.: antes do mudo)."""
+    if _juntando is not None:
+        print(f"   ↳ {texto}")
+        _juntando.append((texto, lembrar_fala))
+        if agora:
+            soltar()
+        return
+    print(f"{'🤫' if _calado else '🔊'} {texto}")  # 🤫 = você mandou parar: só aparece no terminal
     if lembrar_fala:
         lembrar(texto)
+    if not _calado:
+        _dizer(texto)
+
+
+def _dizer(texto):
+    """Só a parte do som: Kokoro -> espeak-ng -> spd-say -> bipe."""
     tocador = _tocador()
     caminho = _arquivo("orion-fala.wav")
     if tocador and falar_kokoro(texto, caminho, tocador):
@@ -163,8 +275,14 @@ def falar(texto, lembrar_fala=True):
 
 def falar_ingles(texto, devagar=False):
     """Fala em inglês (Kokoro af_heart; sem ela, espeak-ng en-us). devagar=True pra treinar o ouvido."""
-    print(f"🔊 [en] {texto}")
+    soltar()  # em comandos emendados: o resumo em português sai antes do inglês
+    print(f"{'🤫' if _calado else '🔊'} [en] {texto}")
     lembrar(texto, "en")
+    if not _calado:
+        _dizer_ingles(texto, devagar)
+
+
+def _dizer_ingles(texto, devagar=False):
     tocador = _tocador()
     caminho = _arquivo("orion-fala.wav")
     if tocador and falar_kokoro(texto, caminho, tocador, voz=VOZ_KOKORO_INGLES, lingua="en-us",
@@ -204,4 +322,4 @@ def ler(texto, ingles=False, devagar=False):
         if ingles:
             falar_ingles(pedaco, devagar)
         else:
-            falar(pedaco)
+            falar(pedaco, agora=True)  # texto lido não espera o resumo dos comandos emendados

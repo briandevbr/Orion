@@ -5,6 +5,7 @@ orion.log
 *.wav
 modelo/
 kokoro/
+traducao/
 orion-estado.json
 orion-estado.json.tmp
 agenda.json

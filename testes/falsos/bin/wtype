@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# FALSO: wtype (digita no Wayland). Só anota o texto, entre colchetes pra ver os espaços.
+echo "wtype [$*]" >> "${ORION_FAKES:?}/log"

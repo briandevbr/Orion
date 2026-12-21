@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# FALSO: obs. Só anota.
+echo "obs $*" >> "${ORION_FAKES:?}/log"

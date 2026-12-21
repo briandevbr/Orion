@@ -16,7 +16,8 @@ from datetime import date
 import musica
 import sistema
 from ajustes import (CODE_CMD, DOTFILES, LIMITE_LEITURA, NOME, PALAVRAS, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO,
-                     POMODORO_FOCO, POMODORO_PAUSA, POMODORO_PAUSA_LONGA, PORTA_SERVIDOR, PROJETOS, SITE_ESTUDO)
+                     POMODORO_FOCO, POMODORO_PAUSA, POMODORO_PAUSA_LONGA, PORTA_SERVIDOR, PROJETOS, SITE_ESTUDO,
+                     SITE_NOTION)
 from relogio import extenso
 from voz import apitar, falar, falar_ingles, ler
 
@@ -55,19 +56,13 @@ def abrir_vscode(pasta=None):
 
 
 # ------------------------------ MODO ESTUDO ------------------------------
-def playlist_estudo(playlists):
-    for nome in ("estudo", "estudos", "lofi", "lo fi"):
-        if nome in playlists:
-            return playlists[nome]
-    return {"nome": "lo-fi de estudo", "uri": PLAYLIST_ESTUDO}
-
-
-def modo_estudo(playlists):
-    """VS Code + freeCodeCamp no navegador + lo-fi."""
-    falar("Modo estudo, Senhor. Abrindo o VS Code, o freeCodeCamp e um lo-fi.")
-    abrir_vscode()
+def modo_estudo(dry_run):
+    """Estende as telas, abre o Notion e o freeCodeCamp e toca a PLAYLIST_ESTUDO. Sem VS Code."""
+    falar("Modo estudo, Senhor. Estendendo as telas, abrindo o Notion, o freeCodeCamp e um lo-fi.")
+    sistema.mudar_telas("estender", dry_run, falando=False)
+    sistema.abrir_site(SITE_NOTION, None)
     sistema.abrir_site(SITE_ESTUDO, None)
-    musica.tocar(playlist_estudo(playlists))
+    musica.tocar({"nome": "lo-fi de estudo", "uri": PLAYLIST_ESTUDO})  # sempre esta, nunca a do playlists.json
     falar(f"Bons estudos, Senhor. Se quiser foco cronometrado, diga {NOME}, pomodoro.")
 
 
@@ -257,6 +252,97 @@ def status_projetos(qual=None):
     else:
         resto = " O resto está limpo." if limpos and qual is None else ""
         falar(" ".join(sujos) + resto + " É só isso, Senhor.")
+
+
+# ------------------------------- ONDE EU PAREI -------------------------------
+def _git(pasta, *args):
+    """Roda um git que só LÊ (sem travar nada). A saída, ou None."""
+    try:
+        r = subprocess.run(["git", "-C", pasta, *args], capture_output=True, text=True, timeout=10,
+                           env=dict(os.environ, GIT_OPTIONAL_LOCKS="0", LC_ALL="C"))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def ultima_mudanca(pasta):
+    """{'quando', 'assunto', 'commit_em', 'mudados'} do repositório: quando mudou por último (o último commit
+    ou o arquivo sem commit mais novo). None se não é um repositório git."""
+    if not os.path.isdir(os.path.join(pasta, ".git")):
+        return None
+    log = _git(pasta, "log", "-1", "--format=%ct%x00%s")
+    status = _git(pasta, "status", "--porcelain=v1", "-z")
+    if status is None:
+        return None
+    commit_em, assunto = 0, None
+    if log and log.strip():
+        tempo, _, assunto = log.strip().partition("\0")
+        commit_em = int(tempo) if tempo.isdigit() else 0
+    arquivos = [e[3:] for e in status.split("\0") if len(e) > 3 and e[2] == " "]
+    mexidos = [os.path.getmtime(os.path.join(pasta, a)) for a in arquivos if os.path.exists(os.path.join(pasta, a))]
+    return {"quando": max([commit_em] + mexidos), "assunto": assunto, "commit_em": commit_em,
+            "mudados": len(arquivos)}
+
+
+def projetos_com_git():
+    """(nome falado, pasta) de cada repositório em PASTA_PROJETOS e no PROJETOS."""
+    achados = {}
+    for nome in PROJETOS:
+        achados[os.path.realpath(pasta_do_projeto(nome))] = nome_falado(nome)
+    if os.path.isdir(PASTA_PROJETOS):
+        for item in sorted(os.listdir(PASTA_PROJETOS)):
+            achados.setdefault(os.path.realpath(os.path.join(PASTA_PROJETOS, item)), item)
+    return [(nome, pasta) for pasta, nome in achados.items() if os.path.isdir(os.path.join(pasta, ".git"))]
+
+
+def tempo_atras(segundos):
+    """Há quanto tempo, do jeito que se fala: 'agora há pouco', 'há três horas', 'ontem', 'há cinco dias'."""
+    minutos, horas, dias = segundos / 60, segundos / 3600, segundos / 86400
+    if minutos < 2:
+        return "agora há pouco"
+    if horas < 1:
+        return f"há {quantos(int(minutos), 'minuto', 'minutos')}"
+    if dias < 1:
+        return f"há {extenso(int(horas), feminino=True)} {'hora' if int(horas) == 1 else 'horas'}"
+    if dias < 2:
+        return "ontem"
+    return f"há {quantos(int(dias), 'dia', 'dias')}"
+
+
+def assunto_falado(assunto):
+    """'feat(login): tela de login' -> 'tela de login' (o 'feat:' do Conventional Commits não se fala)."""
+    return re.sub(r"^\w+(\([^)]*\))?!?:\s*", "", assunto).strip() or assunto
+
+
+def onde_parei(ultimo=None, agora=time.time):
+    """'Orion, onde eu parei?': o projeto mexido por último (ou o último aberto com 'abrir projeto'), aberto
+    no VS Code, e a mensagem do último commit. O git só é LIDO."""
+    ultimo = ultimo if isinstance(ultimo, dict) else {}
+    candidatos = []
+    for nome, pasta in projetos_com_git():
+        info = ultima_mudanca(pasta)
+        if info is None:
+            continue
+        quando = info["quando"]
+        if os.path.realpath(str(ultimo.get("pasta", ""))) == pasta and isinstance(ultimo.get("quando"), (int, float)):
+            quando = max(quando, ultimo["quando"])
+        candidatos.append((quando, nome, pasta, info))
+    if not candidatos:
+        print(f"⚠ nenhum repositório git em {PASTA_PROJETOS} (mude PASTA_PROJETOS no ajustes.py)")
+        falar("Senhor, não achei nenhum projeto com git na pasta de projetos.")
+        return
+    _, nome, pasta, info = max(candidatos, key=lambda c: c[0])
+    print(f"📍 parou em {nome} ({pasta}): {info}")
+    partes = [f"Você parou no {nome}, Senhor."]
+    if info["assunto"]:
+        partes.append(f"O último commit foi {tempo_atras(agora() - info['commit_em'])}: "
+                      f"{assunto_falado(info['assunto'])}.")
+    else:
+        partes.append("Ele ainda não tem commit.")
+    if info["mudados"]:
+        partes.append(f"E tem {quantos(info['mudados'], 'arquivo mudado', 'arquivos mudados')} sem commit.")
+    falar(" ".join(partes))
+    abrir_vscode(pasta)
 
 
 # --------------------------- LER A ÁREA DE TRANSFERÊNCIA ---------------------------

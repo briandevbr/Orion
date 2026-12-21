@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# FALSO: speedtest-cli. Responde um resultado fixo (95,3 / 42,1 Mb/s, ping 12,4 ms) ou falha com FAKE_SPEEDTEST=erro.
+echo "speedtest-cli $*" >> "${ORION_FAKES:?}/log"
+[ "${FAKE_SPEEDTEST:-}" = erro ] && { echo "ERROR: sem internet" >&2; exit 1; }
+echo '{"download": 95312345.6, "upload": 42123456.7, "ping": 12.4, "server": {"name": "Recife"}}'

@@ -272,7 +272,7 @@ def garantir_som(minimo):
 
 def mudo():
     """Fala antes de silenciar: no mudo o próprio Orion também fica sem voz."""
-    falar(f"Silenciando, Senhor. Para voltar, diga {NOME}, voltar o som.")
+    falar(f"Silenciando, Senhor. Para voltar, diga {NOME}, voltar o som.", agora=True)
     if not _pactl("set-sink-mute", SAIDA, "1")[0]:
         falar("Senhor, não consegui silenciar.")
     else:
@@ -291,30 +291,47 @@ def tirar_mudo():
 PROPRIOS = {"paplay", "pw-play", "pw-cat", "aplay", "spd-say", "speech-dispatcher"}  # a voz do próprio Orion
 
 
-def abaixar(fator):
-    """Abaixa tudo o que está tocando (Spotify, vídeo no Chrome...). Devolve [(índice, volumes)] pra devolver depois."""
+def _sons_tocando():
+    """[(índice, programa, [volume de cada canal], som)] de quem está mandando som agora (pactl)."""
     ok, out = _pactl("-f", "json", "list", "sink-inputs")
     try:
         sons = json.loads(out) if ok else []
     except ValueError:
         return []
+    return [(som.get("index"), som.get("properties", {}).get("application.process.binary", ""),
+             [c.get("value") for c in som.get("volume", {}).values() if isinstance(c, dict)], som)
+            for som in (sons if isinstance(sons, list) else [])]
+
+
+def abaixar(fator):
+    """Abaixa tudo o que está tocando (Spotify, vídeo no Chrome...).
+    Devolve [(índice, volumes, programa, volumes abaixados)] pra devolver depois."""
     abaixados = []
-    for som in sons if isinstance(sons, list) else []:
-        programa = som.get("properties", {}).get("application.process.binary", "")
-        canais = [c.get("value") for c in som.get("volume", {}).values() if isinstance(c, dict)]
+    for indice, programa, canais, som in _sons_tocando():
         if programa in PROPRIOS or som.get("corked") or som.get("mute") or not canais \
                 or not all(isinstance(v, int) for v in canais):
             continue  # a voz do Orion, som pausado ou no mudo: deixa quieto
-        if _pactl("set-sink-input-volume", str(som["index"]), *[str(int(v * fator)) for v in canais])[0]:
-            abaixados.append((som["index"], canais))
+        baixo = [int(v * fator) for v in canais]
+        if _pactl("set-sink-input-volume", str(indice), *map(str, baixo))[0]:
+            abaixados.append((indice, canais, programa, baixo))
     if abaixados:
         print(f"🔉 abaixei {len(abaixados)} som(ns) enquanto ouço")
     return abaixados
 
 
 def devolver(abaixados):
-    """Volta cada som pro volume que ele tinha antes do 'Orion'."""
-    for indice, canais in abaixados:
+    """Volta cada som pro volume que ele tinha antes do 'Orion'. Se o programa trocou de som enquanto estava
+    abaixado (vídeo ou aba nova no Chrome), o PipeWire guarda o volume baixo pra ele e o som novo já nasce
+    baixo: esse som novo, do mesmo programa e com o volume abaixado, também volta."""
+    if not abaixados:
+        return
+    indices = {a[0] for a in abaixados}
+    agora = _sons_tocando()
+    for indice, canais, programa, baixo in abaixados:
         _pactl("set-sink-input-volume", str(indice), *map(str, canais))
-    if abaixados:
-        print("🔊 som de volta ao normal")
+        for outro, prog, vol, _ in agora:
+            if outro not in indices and prog == programa and len(vol) == len(baixo) \
+                    and all(isinstance(v, int) and abs(v - b) <= 700 for v, b in zip(vol, baixo)):  # 1% de folga
+                _pactl("set-sink-input-volume", str(outro), *map(str, canais))
+                indices.add(outro)
+    print("🔊 som de volta ao normal")

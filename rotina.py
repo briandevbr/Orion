@@ -14,9 +14,9 @@ from datetime import timedelta
 
 import musica
 import sistema
-from ajustes import AGENDA, CIDADE, CLIMA_URL, FECHAR_NO_MODO_JOGO, MINECRAFT_CMD, NOME, SITE_FILMES
+from ajustes import AGENDA, CIDADE, CLIMA_URL, FECHAR_NO_MODO_JOGO, FECHAR_TUDO, MINECRAFT_CMD, NOME, SITE_FILMES
 from relogio import duracao_falada, extenso
-from voz import falar
+from voz import falar, juntar_lista
 
 
 def _lista_falada(nomes):
@@ -54,11 +54,11 @@ def abrir_minecraft(falando=True):
     return sistema.abrir(cmd) is not None
 
 
-def fechar_programas(dry_run):
+def fechar_programas(dry_run, lista=FECHAR_NO_MODO_JOGO):
     """Fecha com calma (SIGTERM no processo principal): o VS Code guarda o que não foi salvo
     e o Chrome oferece reabrir as abas. Devolve os nomes dos que estavam abertos."""
     fechados = []
-    for nome, processo in FECHAR_NO_MODO_JOGO.items():
+    for nome, processo in lista.items():
         if dry_run:
             print(f"🧪 [dry-run] aqui eu rodaria: pkill -TERM -o -x {processo}  (NÃO executado)")
             continue
@@ -81,6 +81,31 @@ def modo_jogo(dry_run):
         falar("Modo jogo, Senhor. Não tinha nada aberto para fechar.")
     if abrir_minecraft(falando=False):
         falar("Abrindo o Minecraft. Bom jogo, Senhor.")
+
+
+# ------------------------------ FECHA TUDO ------------------------------
+# Nunca fecham, mesmo se estiverem no FECHAR_TUDO: o terminal, o Orion (python), o shell e a sessão.
+PROTEGIDOS = {"cosmic-term", "gnome-terminal", "gnome-terminal-server", "kitty", "alacritty", "python", "python3",
+              "bash", "zsh", "sh", "systemd", "cosmic-comp", "cosmic-session", "cosmic-panel", "cosmic-launcher",
+              "cosmic-greeter", "pipewire", "wireplumber", "pulseaudio", "Xwayland", "dbus-daemon", "parec"}
+
+
+def fechar_tudo(dry_run):
+    """'Orion, fecha tudo' (depois do "sim"): SIGTERM nos apps do FECHAR_TUDO, um por um."""
+    lista = {nome: p for nome, p in FECHAR_TUDO.items() if p not in PROTEGIDOS and "orion" not in p.lower()}
+    for nome, p in FECHAR_TUDO.items():
+        if nome not in lista:
+            print(f"🛡 {p} está protegido: não fecho")
+    if not lista:
+        falar("Senhor, a lista do fecha tudo está vazia.")
+        return
+    fechados = fechar_programas(dry_run, lista)
+    if dry_run:
+        falar(f"Simulação, Senhor. Eu fecharia {juntar_lista(lista)}.")
+    elif fechados:
+        falar(f"Fechei {juntar_lista(fechados)}, Senhor.")
+    else:
+        falar("Não tinha nada aberto para fechar, Senhor.")
 
 
 # ------------------------------ MODO CINEMA ------------------------------

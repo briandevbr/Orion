@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# FALSO: cosmic-settings. Só anota.
+echo "cosmic-settings $*" >> "${ORION_FAKES:?}/log"

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # FALSO: não toca som; guarda uma cópia de cada fala do Orion.
+# FAKE_PAPLAY_DEMORA=5: finge que a fala dura 5 s (pro teste de interromper a voz).
 F=${ORION_FAKES:?}
 mkdir -p "$F/falas"
 n=$(find "$F/falas" -name '*.wav' | wc -l)
 cp "$1" "$F/falas/$(printf %03d "$n").wav"
 echo "paplay $1" >> "$F/log"
+[ -n "$FAKE_PAPLAY_DEMORA" ] && exec sleep "$FAKE_PAPLAY_DEMORA"
+exit 0
