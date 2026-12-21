@@ -45,6 +45,7 @@ PROJETOS = {              # nome falado -> pasta dentro de PASTA_PROJETOS (ou ca
 }
 PORTA_SERVIDOR = 5500     # o servidor local dos projetos sem package.json (http://127.0.0.1:5500)
 VOZ_KOKORO_INGLES = "af_heart"  # voz da Kokoro pra ler em inglês
+PALAVRAS = os.path.join(PASTA, "palavras.json")  # a sua lista de palavras em inglês (pode editar)
 LIMITE_LEITURA = 1500     # máximo de letras lidas da área de transferência
 
 # ----------------------------- DESPERTADOR -----------------------------

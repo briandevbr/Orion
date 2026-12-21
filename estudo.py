@@ -5,18 +5,20 @@ Estudo e código: modo estudo, pomodoro, projetos, status do git, leitura em ing
 import json
 import math
 import os
+import random
 import re
 import shutil
 import socket
 import subprocess
 import time
+from datetime import date
 
 import musica
 import sistema
-from ajustes import (CODE_CMD, DOTFILES, LIMITE_LEITURA, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO, POMODORO_FOCO,
-                     POMODORO_PAUSA, POMODORO_PAUSA_LONGA, PORTA_SERVIDOR, PROJETOS, SITE_ESTUDO)
+from ajustes import (CODE_CMD, DOTFILES, LIMITE_LEITURA, PALAVRAS, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO,
+                     POMODORO_FOCO, POMODORO_PAUSA, POMODORO_PAUSA_LONGA, PORTA_SERVIDOR, PROJETOS, SITE_ESTUDO)
 from relogio import extenso
-from voz import apitar, falar, ler
+from voz import apitar, falar, falar_ingles, ler
 
 
 def quantos(n, singular, plural):
@@ -288,3 +290,54 @@ def ler_copiado(ingles, devagar=False):
         texto = texto[:LIMITE_LEITURA].rsplit(" ", 1)[0]
     print(f"📋 lendo {len(texto)} letras ({'inglês' if ingles else 'português'})")
     ler(texto, ingles=ingles, devagar=devagar)
+
+
+# ------------------------------ PALAVRA DO DIA ------------------------------
+class Palavras:
+    """A sua lista de palavras em inglês (palavras.json). Uma por dia, sempre a mesma no mesmo dia."""
+
+    def __init__(self, arquivo=PALAVRAS, hoje=date.today):
+        self.arquivo = arquivo
+        self.hoje = hoje
+        self.ultima = None
+
+    def lista(self):
+        try:
+            with open(self.arquivo, encoding="utf-8") as f:
+                dados = json.load(f)
+        except (OSError, ValueError) as e:
+            print(f"⚠ não consegui ler {self.arquivo}: {e}")
+            return []
+        return [p for p in dados if isinstance(p, dict) and p.get("palavra") and p.get("significa")]
+
+    def _falar(self, p, titulo):
+        self.ultima = p
+        print(f"📖 {p['palavra']} = {p['significa']}")
+        falar(f"{titulo}, Senhor.")
+        falar_ingles(p["palavra"])
+        falar(f"Significa: {p['significa']}.")
+        if p.get("exemplo"):
+            falar("Por exemplo:")
+            falar_ingles(p["exemplo"])
+
+    def do_dia(self):
+        lista = self.lista()
+        if not lista:
+            falar("Senhor, a lista de palavras está vazia.")
+            return
+        self._falar(lista[self.hoje().toordinal() % len(lista)], "Palavra do dia")
+
+    def outra(self):
+        lista = [p for p in self.lista() if p is not self.ultima and p != self.ultima]
+        if not lista:
+            falar("Senhor, a lista de palavras está vazia.")
+            return
+        self._falar(random.choice(lista), "Outra palavra")
+
+    def repetir(self):
+        if not self.ultima:
+            self.do_dia()
+            return
+        falar_ingles(self.ultima["palavra"], devagar=True)
+        if self.ultima.get("exemplo"):
+            falar_ingles(self.ultima["exemplo"], devagar=True)

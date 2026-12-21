@@ -1,0 +1,202 @@
+[
+  {
+    "palavra": "deploy",
+    "significa": "colocar o sistema no ar",
+    "exemplo": "We deploy the app every Friday."
+  },
+  {
+    "palavra": "branch",
+    "significa": "ramo, uma linha separada de desenvolvimento no git",
+    "exemplo": "I created a new branch for the login page."
+  },
+  {
+    "palavra": "merge",
+    "significa": "juntar, mesclar",
+    "exemplo": "Let's merge this branch into main."
+  },
+  {
+    "palavra": "commit",
+    "significa": "salvar uma versão no git; também quer dizer se comprometer",
+    "exemplo": "I commit my code every day."
+  },
+  {
+    "palavra": "bug",
+    "significa": "defeito, erro no programa",
+    "exemplo": "I found a bug in the form validation."
+  },
+  {
+    "palavra": "debug",
+    "significa": "caçar e corrigir erros",
+    "exemplo": "It took me an hour to debug this function."
+  },
+  {
+    "palavra": "feature",
+    "significa": "funcionalidade, recurso",
+    "exemplo": "The new feature is ready for review."
+  },
+  {
+    "palavra": "issue",
+    "significa": "problema, tarefa registrada no GitHub",
+    "exemplo": "Please open an issue on GitHub."
+  },
+  {
+    "palavra": "request",
+    "significa": "pedido, requisição",
+    "exemplo": "The server received the request."
+  },
+  {
+    "palavra": "response",
+    "significa": "resposta",
+    "exemplo": "The response came back in JSON."
+  },
+  {
+    "palavra": "library",
+    "significa": "biblioteca de código",
+    "exemplo": "React is a JavaScript library."
+  },
+  {
+    "palavra": "framework",
+    "significa": "estrutura pronta pra construir aplicações",
+    "exemplo": "Express is a framework for Node."
+  },
+  {
+    "palavra": "release",
+    "significa": "lançar, lançamento de uma versão",
+    "exemplo": "The release is scheduled for Monday."
+  },
+  {
+    "palavra": "refactor",
+    "significa": "reorganizar o código sem mudar o que ele faz",
+    "exemplo": "I need to refactor this file."
+  },
+  {
+    "palavra": "deadline",
+    "significa": "prazo final",
+    "exemplo": "The deadline is next Friday."
+  },
+  {
+    "palavra": "feedback",
+    "significa": "retorno, opinião sobre um trabalho",
+    "exemplo": "Thanks for the feedback."
+  },
+  {
+    "palavra": "skill",
+    "significa": "habilidade",
+    "exemplo": "Communication is an important skill."
+  },
+  {
+    "palavra": "internship",
+    "significa": "estágio",
+    "exemplo": "I am looking for an internship."
+  },
+  {
+    "palavra": "resume",
+    "significa": "currículo",
+    "exemplo": "I updated my resume yesterday."
+  },
+  {
+    "palavra": "interview",
+    "significa": "entrevista",
+    "exemplo": "I have a job interview tomorrow."
+  },
+  {
+    "palavra": "hire",
+    "significa": "contratar",
+    "exemplo": "They want to hire a junior developer."
+  },
+  {
+    "palavra": "improve",
+    "significa": "melhorar",
+    "exemplo": "I want to improve my English."
+  },
+  {
+    "palavra": "achieve",
+    "significa": "alcançar, conquistar",
+    "exemplo": "You can achieve your goals."
+  },
+  {
+    "palavra": "goal",
+    "significa": "objetivo, meta",
+    "exemplo": "My goal is to become a full stack developer."
+  },
+  {
+    "palavra": "struggle",
+    "significa": "ter dificuldade, se esforçar muito",
+    "exemplo": "I struggle with recursion."
+  },
+  {
+    "palavra": "schedule",
+    "significa": "agenda, horário; agendar",
+    "exemplo": "Let's schedule a meeting."
+  },
+  {
+    "palavra": "available",
+    "significa": "disponível",
+    "exemplo": "Are you available on Monday?"
+  },
+  {
+    "palavra": "knowledge",
+    "significa": "conhecimento",
+    "exemplo": "Knowledge grows when you share it."
+  },
+  {
+    "palavra": "actually",
+    "significa": "na verdade (não é atualmente!)",
+    "exemplo": "Actually, the bug was in the CSS."
+  },
+  {
+    "palavra": "eventually",
+    "significa": "no fim das contas, mais cedo ou mais tarde (não é eventualmente!)",
+    "exemplo": "Eventually, the tests passed."
+  },
+  {
+    "palavra": "though",
+    "significa": "mas, porém; no fim da frase: mesmo assim",
+    "exemplo": "It is hard. I like it, though."
+  },
+  {
+    "palavra": "enough",
+    "significa": "suficiente, chega",
+    "exemplo": "That is enough for today."
+  },
+  {
+    "palavra": "figure out",
+    "significa": "descobrir, entender",
+    "exemplo": "I need to figure out why it fails."
+  },
+  {
+    "palavra": "set up",
+    "significa": "configurar, montar",
+    "exemplo": "I set up my development environment."
+  },
+  {
+    "palavra": "run into",
+    "significa": "dar de cara com um problema",
+    "exemplo": "I ran into an error yesterday."
+  },
+  {
+    "palavra": "find out",
+    "significa": "descobrir uma informação",
+    "exemplo": "Let me find out what happened."
+  },
+  {
+    "palavra": "reach out",
+    "significa": "entrar em contato",
+    "exemplo": "Feel free to reach out to me."
+  },
+  {
+    "palavra": "look forward to",
+    "significa": "estar ansioso por, aguardar com vontade",
+    "exemplo": "I look forward to hearing from you."
+  },
+  {
+    "palavra": "keep up",
+    "significa": "acompanhar, manter o ritmo",
+    "exemplo": "Keep up the good work."
+  },
+  {
+    "palavra": "get along",
+    "significa": "se dar bem com alguém",
+    "exemplo": "I get along well with my team."
+  }
+]

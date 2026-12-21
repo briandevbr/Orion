@@ -532,6 +532,38 @@ def pedacos_ok():
 
 teste("textos longos são lidos em pedaços de frases", lambda ir: pedacos_ok())
 
+
+
+def palavra_do_dia(ir):
+    ir.ouviu([(w, .95) for w in "iris palavra do dia".split()])
+    primeira = list(FALAS)
+    assert primeira[0] == "Palavra do dia, Senhor." and primeira[1].startswith("[en] "), primeira
+    assert primeira[2].startswith("Significa: "), primeira
+    FALAS.clear()
+    ir.ouviu([(w, .95) for w in "iris qual e a palavra do dia".split()])
+    assert FALAS == primeira, "a palavra do dia mudou no mesmo dia"
+    FALAS.clear()
+    ir.ouviu([(w, .95) for w in "iris outra palavra".split()])
+    assert FALAS[0] == "Outra palavra, Senhor." and FALAS[1] != primeira[1], FALAS
+    outra = FALAS[1]
+    FALAS.clear()
+    ir.ouviu([(w, .95) for w in "iris repete a palavra".split()])
+    assert FALAS[0] == outra.replace("[en]", "[en devagar]"), FALAS
+    hora("22/12 22:00")
+    FALAS.clear()
+    ir.ouviu([(w, .95) for w in "iris palavra do dia".split()])
+    assert FALAS[1] != primeira[1], "a palavra não mudou no outro dia"
+
+
+def lista_valida():
+    lista = I.estudo.Palavras().lista()
+    assert len(lista) >= 30, f"só {len(lista)} palavras"
+    assert all(p.get("exemplo") for p in lista), "palavra sem exemplo"
+
+
+teste("palavra do dia: mesma no dia, outra, repete devagar, muda amanhã", palavra_do_dia)
+teste("palavras.json: lista válida", lambda ir: lista_valida())
+
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
     cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])

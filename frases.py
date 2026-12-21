@@ -91,6 +91,11 @@ for _ler in ("lê", "ler", "leia"):
     _frases("ler", f"{_ler} em inglês devagar", f"{_ler} isso em inglês devagar", arg=("en", True))
     _frases("ler", f"{_ler} isso", f"{_ler} em português", f"{_ler} o texto", arg=("pt", False))
 
+_frases("palavra_do_dia", "palavra do dia", "qual é a palavra do dia", "palavra em inglês",
+        "uma palavra em inglês")
+_frases("outra_palavra", "outra palavra", "mais uma palavra", "próxima palavra")
+_frases("repetir_palavra", "repete a palavra", "repetir a palavra", "repete devagar")
+
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")
 _frases("telas", "estender tela", "estender as telas", arg="estender")

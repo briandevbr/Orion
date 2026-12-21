@@ -24,6 +24,8 @@ Fale sempre "Iris" antes do comando:
   "Iris, status dos projetos"     -> arquivos mudados e commits pra enviar (só LÊ o git, nunca muda nada)
   "Iris, lê em inglês"            -> lê o texto copiado (Ctrl+C) com voz em inglês ("lê em inglês devagar",
                                      "lê isso" em português)
+  "Iris, palavra do dia"          -> uma palavra em inglês da sua lista (palavras.json), com exemplo
+                                     ("outra palavra", "repete a palavra")
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -110,6 +112,7 @@ class Iris:
         self.relogio = relogio.Relogio(agora)  # despertador, pomodoro e avisos (hora de verdade)
         self.despertou_em = None          # quando o despertador tocou (pra soneca)
         self.pomodoro = estudo.Pomodoro(self.relogio)
+        self.palavras = estudo.Palavras(hoje=lambda: self.relogio.agora_dt().date())
 
     def acoes(self):
         """Ação -> o que fazer. É a ÚNICA ponte entre o que foi ouvido e o que roda no PC."""
@@ -132,6 +135,9 @@ class Iris:
             "cancelar_despertador": lambda arg: self.cancelar_despertador(),
             "qual_despertador": lambda arg: self.qual_despertador(),
             "soneca": lambda arg: self.soneca(arg),
+            "palavra_do_dia": lambda arg: self.palavras.do_dia(),
+            "outra_palavra": lambda arg: self.palavras.outra(),
+            "repetir_palavra": lambda arg: self.palavras.repetir(),
             "ler": lambda arg: estudo.ler_copiado(ingles=arg[0] == "en", devagar=arg[1]),
             "status_projetos": lambda arg: estudo.status_projetos(arg),
             "abrir_projeto": lambda arg: estudo.abrir_projeto(arg),
