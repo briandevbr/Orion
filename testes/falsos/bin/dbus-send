@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# FALSO: finge o Spotify pelo MPRIS. Estado em $IRIS_FAKES/spotify: Playing, Paused ou fechado.
-F=${IRIS_FAKES:?}
+# FALSO: finge o Spotify pelo MPRIS. Estado em $ORION_FAKES/spotify: Playing, Paused ou fechado.
+F=${ORION_FAKES:?}
 E=$(cat "$F/spotify" 2> /dev/null || echo Playing)
 echo "dbus-send ${*: -2}" >> "$F/log"
 case "$*" in

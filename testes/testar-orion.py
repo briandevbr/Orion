@@ -17,15 +17,15 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(AQUI))
 
 import frases  # noqa: E402
-import iris as I  # noqa: E402
+import orion as I  # noqa: E402
 import voz  # noqa: E402
 
-FAKES = os.environ["IRIS_FAKES"]
+FAKES = os.environ["ORION_FAKES"]
 # Segurança: com /usr/bin no PATH, um teste podia achar e rodar um programa de verdade (ex.: o Minecraft).
 if any(d.rstrip("/") in ("/bin", "/usr/bin", "/usr/local/bin", "/usr/games", "/sbin", "/usr/sbin")
        for d in os.environ["PATH"].split(":")):
     sys.exit("✗ Rode pelo testes/rodar-testes.sh: o PATH dos testes não pode ter os programas de verdade.")
-DOTFILES_TESTE = os.environ["IRIS_DOTFILES"]
+DOTFILES_TESTE = os.environ["ORION_DOTFILES"]
 PL = {"treino": {"nome": "treino", "uri": "spotify:playlist:" + "A" * 22}}
 FALAS = []
 AGORA = [0.0]  # relógio falso do Orion (o despertador usa a hora de verdade)
@@ -94,8 +94,8 @@ def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_t
     arquivo("volume", "50")
     arquivo("mudo", "no")
     arquivo("sink-inputs.json", "[]")
-    if os.path.exists(os.environ["IRIS_ESTADO"]):
-        os.remove(os.environ["IRIS_ESTADO"])
+    if os.path.exists(os.environ["ORION_ESTADO"]):
+        os.remove(os.environ["ORION_ESTADO"])
     hora("21/12 22:00")
     FALAS.clear()
     velho = {k: os.environ.get(k) for k in (ambiente or {})}
@@ -107,7 +107,7 @@ def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_t
         with contextlib.redirect_stdout(tela):
             if antes:
                 antes()
-            ir = I.Iris(PL, dry_run=dry, agora=lambda: AGORA[0])
+            ir = I.Orion(PL, dry_run=dry, agora=lambda: AGORA[0])
             for t, frase, conf in falas:
                 ir.t = t
                 ir.passou_tempo()
@@ -250,7 +250,7 @@ def comando_inteiro(ir):
     assert DEVOLVE in log(), "não devolveu o volume no fim"
 
 
-def iris_sozinha(ir):
+def orion_sozinho(ir):
     ir.t = 1
     ir.parcial(PARCIAL)
     ir.ouviu([("orion", .95)])
@@ -289,7 +289,7 @@ def outra_palavra(ir):
 
 
 teste("abaixa no 'orion' e devolve no fim do comando", comando_inteiro, falou=["Música pausada, Senhor."])
-teste("'orion' sozinho: continua abaixado até o comando", iris_sozinha, falou=["Pode falar, Senhor."])
+teste("'orion' sozinho: continua abaixado até o comando", orion_sozinho, falou=["Pode falar, Senhor."])
 teste("'orion' que não virou frase: devolve depois de 10 s", alarme_falso)
 teste("--ouvir não abaixa nada", no_diagnostico)
 teste("sem 'orion' não abaixa", outra_palavra)
@@ -300,22 +300,22 @@ teste("confirmação: só devolve depois da resposta", lambda ir: (
 
 
 # ============================== DESPERTADOR ==============================
-def estado_iris():
+def estado_orion():
     try:
-        with open(os.environ["IRIS_ESTADO"], encoding="utf-8") as f:
+        with open(os.environ["ORION_ESTADO"], encoding="utf-8") as f:
             return json.load(f)
     except OSError:
         return {}
 
 
 def marcado_para(texto):
-    quando = estado_iris().get("despertador")
+    quando = estado_orion().get("despertador")
     achou = datetime.fromtimestamp(quando).strftime("%d/%m %H:%M") if quando else None
     assert achou == texto, f"despertador: esperava {texto}, ficou {achou}"
 
 
 def _sem_despertador(ir):
-    assert ir.relogio.quando("despertador") is None and estado_iris().get("despertador") is None, "não cancelou"
+    assert ir.relogio.quando("despertador") is None and estado_orion().get("despertador") is None, "não cancelou"
 
 
 def _nao_falou(trecho):
@@ -353,7 +353,7 @@ def toca_na_hora(ir):
     assert not any("acordar" in f for f in FALAS), "tocou antes da hora"
     hora("22/12 06:00")
     ir.relogio_bate()
-    assert estado_iris().get("despertador") is None, "o despertador não saiu do arquivo depois de tocar"
+    assert estado_orion().get("despertador") is None, "o despertador não saiu do arquivo depois de tocar"
 
 
 teste("o despertador toca na hora, com a playlist", toca_na_hora,
@@ -581,7 +581,7 @@ teste("palavra do dia: mesma no dia, outra, repete devagar, muda amanhã", palav
 teste("palavras.json: lista válida", lambda ir: lista_valida())
 
 # ================================== PC ==================================
-RAIZ = os.environ["IRIS_RAIZ"]
+RAIZ = os.environ["ORION_RAIZ"]
 
 
 def raiz_falsa(arquivos):
@@ -1021,7 +1021,7 @@ cenario("ajuda: resumo falado e a lista toda no terminal", [(1, "orion ajuda", .
 # ============================ MICROFONE LIMPO ============================
 PAREC = ["parec", "--format=s16le", "--rate=16000", "--channels=1", "--latency-msec=100"]
 PADRAO = "37\talsa_input.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts32le 2ch 48000Hz\tSUSPENDED\n"
-LIMPO = "38\tiris-microfone\tPipeWire\tfloat32le 2ch 48000Hz\tSUSPENDED\n"
+LIMPO = "38\torion-microfone\tPipeWire\tfloat32le 2ch 48000Hz\tSUSPENDED\n"
 
 
 def comando_do_microfone(fontes, base=PAREC):
@@ -1040,11 +1040,11 @@ def comando_do_microfone(fontes, base=PAREC):
 
 
 cmd, saida = comando_do_microfone(PADRAO + LIMPO)
-conferir("microfone limpo: o parec lê o iris-microfone",
-         [] if cmd == PAREC + ["--device=iris-microfone"] and "Microfone limpo" in saida else [f"{cmd} {saida!r}"])
+conferir("microfone limpo: o parec lê o orion-microfone",
+         [] if cmd == PAREC + ["--device=orion-microfone"] and "Microfone limpo" in saida else [f"{cmd} {saida!r}"])
 cmd, saida = comando_do_microfone(PADRAO)
 conferir("sem o filtro: microfone padrão, sem aviso", [] if cmd == PAREC and not saida else [f"{cmd} {saida!r}"])
-cmd, _ = comando_do_microfone(PADRAO + LIMPO.replace("iris-microfone", "iris-microfone-velho"))
+cmd, _ = comando_do_microfone(PADRAO + LIMPO.replace("orion-microfone", "orion-microfone-velho"))
 conferir("nome só parecido não vale", [] if cmd == PAREC else [str(cmd)])
 cmd, _ = comando_do_microfone(None)
 conferir("pactl com erro: microfone padrão", [] if cmd == PAREC else [str(cmd)])
@@ -1063,7 +1063,7 @@ class ModeloFalso:  # conhece todas as palavras
 g = frases.montar_gramatica(ModeloFalso(), PL)
 faltando = [c for c in frases.COMANDOS if c not in g or f"orion {c}" not in g]
 conferir("gramática tem todas as frases (com e sem 'orion')", [f"faltou: {faltando}"] if faltando else [])
-acoes = I.Iris(PL).acoes()
+acoes = I.Orion(PL).acoes()
 sem_acao = sorted({a for a, _ in frases.COMANDOS.values()} - set(acoes))
 conferir("toda frase leva a uma ação que existe", [f"sem ação: {sem_acao}"] if sem_acao else [])
 gc = frases.gramatica_confirmacao(ModeloFalso())

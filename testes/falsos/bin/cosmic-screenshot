@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 # FALSO: print do COSMIC. Só anota (sai com $FAKE_PRINT, 0 = deu certo).
-echo "cosmic-screenshot $*" >> "${IRIS_FAKES:?}/log"
+echo "cosmic-screenshot $*" >> "${ORION_FAKES:?}/log"
 exit "${FAKE_PRINT:-0}"

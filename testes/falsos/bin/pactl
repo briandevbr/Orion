@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# FALSO: finge o som do PC. Volume em $IRIS_FAKES/volume, mudo em $IRIS_FAKES/mudo (yes/no),
-# programas tocando em $IRIS_FAKES/sink-inputs.json, entradas de som em $IRIS_FAKES/fontes.
-F=${IRIS_FAKES:?}
+# FALSO: finge o som do PC. Volume em $ORION_FAKES/volume, mudo em $ORION_FAKES/mudo (yes/no),
+# programas tocando em $ORION_FAKES/sink-inputs.json, entradas de som em $ORION_FAKES/fontes.
+F=${ORION_FAKES:?}
 echo "pactl $*" >> "$F/log"
 V=$(cat "$F/volume" 2> /dev/null || echo 50)
 M=$(cat "$F/mudo" 2> /dev/null || echo no)

@@ -4,7 +4,7 @@
 
 > 🌐 Read this in [English](./README.en.md)
 
-<a href="#-segurança"><img src="./assets/banner-terminal.svg" width="640" alt="Terminal animado rodando python iris.py --dry-run. As linhas aparecem uma a uma: Orion pronto (20/12 23:08) | modo: dry-run | playlists: treino; comando: desligar; Confirma? Diga sim ou não.; confirmado; [dry-run] aqui eu rodaria: systemctl poweroff (NÃO executado)."/></a>
+<a href="#-segurança"><img src="./assets/banner-terminal.svg" width="640" alt="Terminal animado rodando python orion.py --dry-run. As linhas aparecem uma a uma: Orion pronto (20/12 23:08) | modo: dry-run | playlists: treino; comando: desligar; Confirma? Diga sim ou não.; confirmado; [dry-run] aqui eu rodaria: systemctl poweroff (NÃO executado)."/></a>
 
 [![Stack](https://skillicons.dev/icons?i=python,linux)](#️-tecnologias-usadas)
 
@@ -19,7 +19,7 @@
 
 Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala "Orion, modo estudo" e ele abre o VS Code, o freeCodeCamp e um lo-fi. Fala "Orion, que música é essa?" e ele diz o nome e o artista. Fala "Orion, me acorda às seis" e às seis ele toca a sua playlist. O reconhecimento é offline, com o [Vosk](https://alphacephei.com/vosk/), e a voz é a [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), neural e também local. A fala só escolhe ações de uma lista fixa de quase 900 frases: nenhum áudio sai do computador e nenhuma frase vira comando de terminal. Feito e testado no PC do autor (Pop!_OS 24.04 com COSMIC), e ele sempre te chama de "Senhor".
 
-> O projeto nasceu como **Iris**. O nome mudou pra Orion porque o reconhecedor confundia "Íris" com "isso" e "e" (detalhes em [Ativar](#-como-o-orion-entende)). O repositório, a pasta e os arquivos continuam com `iris` no nome.
+> O projeto nasceu como **Iris**. O nome mudou pra Orion porque o reconhecedor confundia "Íris" com "isso" e "e" (detalhes em [Ativar](#-como-o-orion-entende)).
 
 ---
 
@@ -43,7 +43,7 @@ Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala 
 
 | Caminho | Descrição |
 |---|---|
-| `iris.py` | O cérebro: ouve o microfone, reconhece a fala com o Vosk, confere o "Orion", pede confirmação nas ações perigosas e chama o módulo certo. Também tem os modos `--ouvir` e `--dry-run` |
+| `orion.py` | O cérebro: ouve o microfone, reconhece a fala com o Vosk, confere o "Orion", pede confirmação nas ações perigosas e chama o módulo certo. Também tem os modos `--ouvir` e `--dry-run` |
 | `ajustes.py` | Tudo o que dá pra mudar sem mexer no resto do código: confiança do "Orion", voz, cidade do clima, tempos do pomodoro, projetos, brilho do modo noite e outros |
 | `frases.py` | A lista fixa de frases → ação (com todas as variações) e as duas gramáticas do Vosk: a dos comandos e a da confirmação |
 | `musica.py` | Spotify pelo MPRIS (tocar, pausar, próxima, "que música é essa?") e volume pelo `pactl`, inclusive abaixar a música enquanto o Orion te ouve |
@@ -58,9 +58,9 @@ Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala 
 | `palavras.json` | As 40 palavras em inglês da "palavra do dia" (palavra, significado e exemplo). Dá pra editar à vontade |
 | `agenda.exemplo.json` | Modelo da agenda: copie pra `agenda.json` (que fica fora do git) e escreva do jeito que o Orion deve falar |
 | `nivel.py` | Mede o microfone por 5 s (pico e média) pra saber se o áudio está chegando antes de culpar o Orion |
-| `testes/` | Os testes automáticos (`testar-iris.py`) e os programas falsos (`falsos/`) que entram no lugar do Spotify, do som, do `systemctl` e do resto |
-| `assets/` | Banner do cabeçalho (`banner-terminal.svg`): terminal com a saída real do `iris.py --dry-run` aparecendo linha por linha, animado só com CSS |
-| `.gitignore` | Deixa fora do repositório o ambiente Python (`.venv/`), os modelos de voz (`modelo/` e `kokoro/`), o log, o despertador salvo (`iris-estado.json`) e a sua agenda (`agenda.json`) |
+| `testes/` | Os testes automáticos (`testar-orion.py`) e os programas falsos (`falsos/`) que entram no lugar do Spotify, do som, do `systemctl` e do resto |
+| `assets/` | Banner do cabeçalho (`banner-terminal.svg`): terminal com a saída real do `orion.py --dry-run` aparecendo linha por linha, animado só com CSS |
+| `.gitignore` | Deixa fora do repositório o ambiente Python (`.venv/`), os modelos de voz (`modelo/` e `kokoro/`), o log, o despertador salvo (`orion-estado.json`) e a sua agenda (`agenda.json`) |
 | `LICENSE` | Texto da licença MIT do projeto |
 | `README.en.md` | Esta documentação em inglês |
 | `README.md` | Esta documentação em português |
@@ -84,14 +84,14 @@ Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala 
 │  │        ├── ⚙️ desligar-hacker.sh
 │  │        └── ⚙️ escolher-telas.sh
 │  ├── ⚙️ rodar-testes.sh
-│  └── ⚙️ testar-iris.py
+│  └── ⚙️ testar-orion.py
 ├── 🔧 .gitignore
 ├── 🔧 agenda.exemplo.json
 ├── ⚙️ ajustes.py
 ├── ⚙️ conversa.py
 ├── ⚙️ estudo.py
 ├── ⚙️ frases.py
-├── ⚙️ iris.py
+├── ⚙️ orion.py
 ├── 🗒️ LICENSE
 ├── ⚙️ musica.py
 ├── ⚙️ nivel.py
@@ -138,7 +138,7 @@ Quando você fala "Orion", a música e os vídeos abaixam pra 30% do volume dele
 | "cancelar despertador" / "já acordei" | Desmarca |
 | "que horas são?" · "que dia é hoje?" | Fala a hora ou a data por extenso |
 
-Na hora marcada, ele toca a playlist (`PLAYLIST_DESPERTADOR`, ou a primeira do `playlists.json`) e sobe o volume pra pelo menos 40%. O despertador fica salvo no `iris-estado.json` e continua marcado se o Orion reiniciar.
+Na hora marcada, ele toca a playlist (`PLAYLIST_DESPERTADOR`, ou a primeira do `playlists.json`) e sobe o volume pra pelo menos 40%. O despertador fica salvo no `orion-estado.json` e continua marcado se o Orion reiniciar.
 
 ### 📚 Estudo e código
 
@@ -220,7 +220,7 @@ flowchart LR
 
 <sub>Toda fala percorre esse caminho, da esquerda pra direita. O que não bate com a lista para no Vosk (vira `[unk]`) ou na checagem do "Orion".</sub>
 
-**Ouvir:** o `iris.py` lê o microfone padrão em pedaços de 0,125 s com o `parec` (PipeWire ou PulseAudio) ou, se ele não existir, com o `arecord`. Se existir a entrada `iris-microfone`, um filtro opcional do PipeWire que tira ruído e eco, o `parec` lê dela e avisa com "🎤 usando o Microfone limpo".
+**Ouvir:** o `orion.py` lê o microfone padrão em pedaços de 0,125 s com o `parec` (PipeWire ou PulseAudio) ou, se ele não existir, com o `arecord`. Se existir a entrada `orion-microfone`, um filtro opcional do PipeWire que tira ruído e eco, o `parec` lê dela e avisa com "🎤 usando o Microfone limpo".
 
 **Abaixar a música:** no meio da fala, assim que o "Orion" aparece no resultado parcial do Vosk, ele abaixa os outros sons (Spotify, vídeos) pelo `pactl` e devolve o volume no fim da conversa.
 
@@ -250,8 +250,8 @@ flowchart LR
 | O áudio fica no PC | O Vosk e a Kokoro rodam local. A única conexão de rede do Orion é o clima, no [wttr.in](https://wttr.in), e só leva o nome da cidade do `ajustes.py` |
 | Servidor só no seu PC | O servidor do "abrir organize me" escuta em `127.0.0.1`, não aparece pra rede |
 | Dá pra testar sem medo | `--dry-run` simula desligar, reiniciar, suspender, bloquear, telas, brilho, modo jogo (não fecha nada) e faxina (`clean -n`); `--ouvir` mostra o que ouviu e não executa nada |
-| Um Orion por vez | Uma trava em `$XDG_RUNTIME_DIR/iris.lock` faz a segunda cópia sair com "O Orion já está rodando." |
-| Seus dados fora do git | `agenda.json`, `iris-estado.json` e `iris.log` estão no `.gitignore` |
+| Um Orion por vez | Uma trava em `$XDG_RUNTIME_DIR/orion.lock` faz a segunda cópia sair com "O Orion já está rodando." |
+| Seus dados fora do git | `agenda.json`, `orion-estado.json` e `orion.log` estão no `.gitignore` |
 
 ```mermaid
 stateDiagram-v2
@@ -277,7 +277,7 @@ stateDiagram-v2
 | `pico` = 32767 | O som está estourando | Baixar o volume de entrada e desligar a amplificação |
 | `pico` na casa dos milhares | Microfone ok | Seguir pro passo 2 |
 
-**2. Ele entende você?** Rode `.venv/bin/python iris.py --ouvir`. Cada fala aparece com a confiança de cada palavra e se ativaria o Orion, com um contador de ativações; nada é executado.
+**2. Ele entende você?** Rode `.venv/bin/python orion.py --ouvir`. Cada fala aparece com a confiança de cada palavra e se ativaria o Orion, com um contador de ativações; nada é executado.
 
 | O que aparece no `--ouvir` | O que quer dizer | O que fazer |
 |---|---|---|
@@ -297,7 +297,7 @@ stateDiagram-v2
 | `JANELA_NOME_FRACO` · `ESPERA_CONTINUAR` | `3.0` · `0.8` | Até quando o comando pode vir depois de um "Orion" fraco · quanto ele espera antes do "Pode falar" |
 | `ESPERA_COMANDO` | `5.0` | Segundos esperando o comando depois de um "Orion" sozinho |
 | `ESPERA_CONFIRMA` | `10.0` | Segundos pra responder na confirmação |
-| `MICROFONE_LIMPO` | `"iris-microfone"` | Entrada do filtro de ruído e eco do PipeWire; se ela não existir, o Orion usa o microfone padrão |
+| `MICROFONE_LIMPO` | `"orion-microfone"` | Entrada do filtro de ruído e eco do PipeWire; se ela não existir, o Orion usa o microfone padrão |
 | `ABAIXAR_MUSICA` · `FATOR_ABAIXAR` | `True` · `0.3` | Abaixa a música pra 30% enquanto o Orion te ouve |
 | `VOZ_KOKORO` | `"pm_alex"` | Voz da Kokoro (masculina; `"pf_dora"` é a feminina); `None` usa o espeak-ng |
 | `CIDADE` | `""` | Cidade do clima, ex. `"Recife"`; vazio = o wttr.in descobre pela sua internet |
@@ -336,8 +336,8 @@ Pré-requisitos: Linux com PipeWire ou PulseAudio (testado no Pop!_OS 24.04 com 
 **1. Instalar o Orion e o reconhecimento de voz:**
 
 ```bash
-git clone https://github.com/briandevbr/Iris.git ~/iris
-cd ~/iris
+git clone https://github.com/briandevbr/Orion.git ~/orion
+cd ~/orion
 python3 -m venv .venv
 .venv/bin/pip install vosk kokoro-onnx
 curl -LO https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip
@@ -366,9 +366,9 @@ Edite o `agenda.json` com os seus compromissos e, se quiser, ponha a sua cidade 
 
 ```bash
 python3 nivel.py                     # o microfone está chegando?
-.venv/bin/python iris.py --ouvir     # ele entende você? (não executa nada)
-.venv/bin/python iris.py --dry-run   # tudo valendo, mas o que mexe no PC só é simulado
-.venv/bin/python iris.py             # pra valer
+.venv/bin/python orion.py --ouvir     # ele entende você? (não executa nada)
+.venv/bin/python orion.py --dry-run   # tudo valendo, mas o que mexe no PC só é simulado
+.venv/bin/python orion.py             # pra valer
 ```
 
 Ao iniciar aparece `Orion pronto (data hora) | modo: ... | playlists: treino` e ele fala "Orion pronto, Senhor.". A partir daí é só falar "Orion, ...". Pra sair, **Ctrl + C**.
@@ -399,18 +399,18 @@ which pactl wl-paste ddcutil cosmic-screenshot cosmic-term code loginctl
 
 ```bash
 mkdir -p ~/.config/autostart
-cat > ~/.config/autostart/iris.desktop <<EOF
+cat > ~/.config/autostart/orion.desktop <<EOF
 [Desktop Entry]
 Type=Application
 Name=Orion
 Comment=Assistente de voz local
-Exec=$HOME/iris/.venv/bin/python $HOME/iris/iris.py
+Exec=$HOME/orion/.venv/bin/python $HOME/orion/orion.py
 Terminal=false
 X-GNOME-Autostart-enabled=true
 EOF
 ```
 
-Iniciado pelo login, sem terminal, o Orion escreve tudo no `iris.log`. Pra parar: `pkill -f iris.py`. Pra tirar do login: `rm ~/.config/autostart/iris.desktop`.
+Iniciado pelo login, sem terminal, o Orion escreve tudo no `orion.log`. Pra parar: `pkill -f orion.py`. Pra tirar do login: `rm ~/.config/autostart/orion.desktop`.
 
 ---
 
@@ -426,7 +426,7 @@ São 206 testes que rodam em menos de um minuto e não mexem no PC. O `rodar-tes
 
 ## 🤝 Contribuindo
 
-Projeto pessoal, sem processo de contribuição externa no momento. Ideias e bugs são bem-vindos via [issues](https://github.com/briandevbr/Iris/issues).
+Projeto pessoal, sem processo de contribuição externa no momento. Ideias e bugs são bem-vindos via [issues](https://github.com/briandevbr/Orion/issues).
 
 ---
 

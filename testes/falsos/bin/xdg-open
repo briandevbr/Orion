@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
 # FALSO: não abre o navegador, só anota.
-echo "xdg-open $*" >> "${IRIS_FAKES:?}/log"
+echo "xdg-open $*" >> "${ORION_FAKES:?}/log"

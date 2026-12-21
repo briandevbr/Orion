@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 # FALSO: NÃO fecha nada; só anota. Sai com $FAKE_PKILL (0 = achou o programa, 1 = não estava aberto).
-echo "FAKE pkill $*" >> "${IRIS_FAKES:?}/log"
+echo "FAKE pkill $*" >> "${ORION_FAKES:?}/log"
 exit "${FAKE_PKILL:-0}"

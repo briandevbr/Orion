@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Orion — assistente de voz LOCAL (o projeto se chama Iris: era o nome antigo).
+Orion — assistente de voz LOCAL (antes se chamava Iris).
 
 Fale sempre "Orion" antes do comando:
   "Orion, tocar <nome>"           -> toca a playlist <nome> do playlists.json
@@ -52,11 +52,11 @@ O Orion fala tudo o que vai fazer (a voz é a VOZ_KOKORO do ajustes.py). Quando 
 (e vídeos) e devolve o volume no fim da conversa (ABAIXAR_MUSICA no ajustes.py).
 
 Segurança: o texto reconhecido NUNCA vira comando de shell. Ele só escolhe
-uma ação de uma lista fixa (ver frases.py e Iris.acoes). Fora da lista = "não entendi".
+uma ação de uma lista fixa (ver frases.py e Orion.acoes). Fora da lista = "não entendi".
 Tudo roda no PC: o áudio não sai daqui.
 
 Os arquivos:
-  iris.py      o ouvido e o cérebro: microfone -> Vosk -> frase -> ação
+  orion.py      o ouvido e o cérebro: microfone -> Vosk -> frase -> ação
   ajustes.py   tudo o que dá pra mudar (confiança, voz, sites...)
   frases.py    a lista fixa de frases que ele entende
   voz.py       a voz (Kokoro, espeak-ng), em português e em inglês
@@ -69,10 +69,10 @@ Os arquivos:
   rotina.py    modo jogo, modo cinema, "tô saindo" e "bom dia"
 
 Uso:
-  python iris.py                         normal (microfone)
-  python iris.py --dry-run               desligar e telas só são simulados (a barra aparece, mas não desliga)
-  python iris.py --ouvir                 diagnóstico: mostra o que ouviu e se ativaria (não executa nada)
-  python iris.py --arquivo teste.wav     usa um WAV (16 kHz, mono, 16 bits) no lugar do microfone
+  python orion.py                         normal (microfone)
+  python orion.py --dry-run               desligar e telas só são simulados (a barra aparece, mas não desliga)
+  python orion.py --ouvir                 diagnóstico: mostra o que ouviu e se ativaria (não executa nada)
+  python orion.py --arquivo teste.wav     usa um WAV (16 kHz, mono, 16 bits) no lugar do microfone
 """
 
 import argparse
@@ -129,7 +129,7 @@ def ler_resultado(js):
 
 
 # ----------------------------- CÉREBRO (estados) -----------------------------
-class Iris:
+class Orion:
     """parado -> (ouviu 'Orion') -> esperando -> executa | ação perigosa -> confirmando -> sim/não/tempo."""
 
     def __init__(self, playlists, dry_run=False, so_ouvir=False, limpar_audio=lambda: None, agora=time.time):
@@ -207,7 +207,7 @@ class Iris:
             "ler": lambda arg: estudo.ler_copiado(ingles=arg[0] == "en", devagar=arg[1]),
             "status_projetos": lambda arg: estudo.status_projetos(arg),
             "abrir_projeto": lambda arg: estudo.abrir_projeto(arg),
-            "codigo_iris": lambda arg: estudo.abrir_codigo_iris(),
+            "codigo_orion": lambda arg: estudo.abrir_codigo_orion(),
             "parar_servidor": lambda arg: estudo.parar_servidor(),
             "pomodoro": lambda arg: self.pomodoro.iniciar(),
             "parar_pomodoro": lambda arg: self.pomodoro.parar(),
@@ -560,27 +560,27 @@ class Arquivo:
 
 
 # ----------------------------------- MAIN -----------------------------------
-def rodar(fonte, rec_comandos, iris, rec_confirma=None):
+def rodar(fonte, rec_comandos, orion, rec_confirma=None):
     """rec_confirma (opcional): o reconhecedor só de sim/não, usado enquanto ele espera a confirmação."""
     rec = rec_comandos
     for dados in fonte:
-        iris.t += len(dados) / 2 / TAXA
-        certo = rec_confirma if rec_confirma and iris.estado == "confirmando" else rec_comandos
+        orion.t += len(dados) / 2 / TAXA
+        certo = rec_confirma if rec_confirma and orion.estado == "confirmando" else rec_comandos
         if certo is not rec:  # mudou de estado: troca de reconhecedor e começa do zero
             rec = certo
             rec.Reset()
         if rec.AcceptWaveform(dados):
             resultado = rec.Result()
-            if iris.so_ouvir and json.loads(resultado).get("text") and not ler_resultado(resultado):
-                print(f"[{iris.t:7.1f}s] [unk]  → ouviu som, mas não bateu com nenhuma frase da lista")
-            iris.ouviu(ler_resultado(resultado))
-            iris.som_de_volta(fim_da_conversa=True)
+            if orion.so_ouvir and json.loads(resultado).get("text") and not ler_resultado(resultado):
+                print(f"[{orion.t:7.1f}s] [unk]  → ouviu som, mas não bateu com nenhuma frase da lista")
+            orion.ouviu(ler_resultado(resultado))
+            orion.som_de_volta(fim_da_conversa=True)
         else:
-            iris.parcial(rec.PartialResult())
-        iris.passou_tempo()
-        iris.som_de_volta()
-        iris.relogio_bate()
-    iris.ouviu(ler_resultado(rec.FinalResult()))
+            orion.parcial(rec.PartialResult())
+        orion.passou_tempo()
+        orion.som_de_volta()
+        orion.relogio_bate()
+    orion.ouviu(ler_resultado(rec.FinalResult()))
 
 
 def main():
@@ -592,9 +592,9 @@ def main():
     args = ap.parse_args()
 
     if not args.arquivo:
-        if not sys.stdin.isatty():  # iniciado pelo login (sem terminal): escreve no iris.log
+        if not sys.stdin.isatty():  # iniciado pelo login (sem terminal): escreve no orion.log
             sys.stdout = sys.stderr = open(LOG, "a", buffering=1, encoding="utf-8")
-        trava = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "iris.lock"), "w")
+        trava = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "orion.lock"), "w")
         try:
             fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -603,7 +603,7 @@ def main():
     try:
         from vosk import KaldiRecognizer, Model, SetLogLevel
     except ImportError:
-        sys.exit("✗ Falta o vosk. Rode:  ~/iris/.venv/bin/pip install vosk")
+        sys.exit("✗ Falta o vosk. Rode:  ~/orion/.venv/bin/python -m pip install vosk")
     if not os.path.isdir(MODELO):
         sys.exit(f"✗ Modelo não encontrado em {MODELO}")
 
@@ -627,18 +627,18 @@ def main():
         if rec_confirma:
             rec_confirma.Reset()
 
-    iris = Iris(playlists, dry_run=args.dry_run, so_ouvir=args.ouvir, limpar_audio=limpar_audio)
+    orion = Orion(playlists, dry_run=args.dry_run, so_ouvir=args.ouvir, limpar_audio=limpar_audio)
     if not args.ouvir:
-        iris.carregar_estado()
+        orion.carregar_estado()
     modo = "DIAGNÓSTICO (não executa nada)" if args.ouvir else ("dry-run" if args.dry_run else "normal")
     print(f"🟢 {NOME} pronto ({time.strftime('%d/%m %H:%M')}) | modo: {modo} | playlists: {', '.join(playlists) or 'nenhuma'}")
     falar(f"{NOME} pronto, Senhor.")
     try:
-        rodar(fonte, rec, iris, rec_confirma)
+        rodar(fonte, rec, orion, rec_confirma)
     except KeyboardInterrupt:
         print(f"\n👋 {NOME} desligado.")
     finally:
-        musica.devolver(iris.abaixados)  # nunca deixa a música abaixada
+        musica.devolver(orion.abaixados)  # nunca deixa a música abaixada
 
 
 if __name__ == "__main__":

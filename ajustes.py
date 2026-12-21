@@ -6,10 +6,10 @@ import os
 
 # ------------------------------ ARQUIVOS ------------------------------
 PASTA = os.path.dirname(os.path.abspath(__file__))
-MODELO = os.environ.get("IRIS_MODELO", os.path.join(PASTA, "modelo"))  # vosk-model-small-pt-0.3
+MODELO = os.environ.get("ORION_MODELO", os.path.join(PASTA, "modelo"))  # vosk-model-small-pt-0.3
 PLAYLISTS = os.path.join(PASTA, "playlists.json")
-LOG = os.path.join(PASTA, "iris.log")
-ESTADO = os.environ.get("IRIS_ESTADO", os.path.join(PASTA, "iris-estado.json"))  # despertador marcado
+LOG = os.path.join(PASTA, "orion.log")
+ESTADO = os.environ.get("ORION_ESTADO", os.path.join(PASTA, "orion-estado.json"))  # despertador marcado
 KOKORO = os.path.join(PASTA, "kokoro")  # kokoro-v1.0.int8.onnx e voices-v1.0.bin
 
 # ---------------------------- RECONHECIMENTO ----------------------------
@@ -26,7 +26,7 @@ JANELA_NOME_FRACO = 3.0   # "Orion" fraco sozinho (pausa depois dele): um comand
 ESPERA_CONTINUAR = 0.8
 ESPERA_COMANDO = 5.0      # segundos esperando o comando depois de um "Orion" sozinho
 ESPERA_CONFIRMA = 10.0    # segundos esperando "sim" ou "não" nos comandos que pedem confirmação
-MICROFONE_LIMPO = "iris-microfone"  # entrada do filtro do PipeWire (sem ruído e sem eco). Sem ela, o padrão
+MICROFONE_LIMPO = "orion-microfone"  # entrada do filtro do PipeWire (sem ruído e sem eco). Sem ela, o padrão
 ABAIXAR_MUSICA = True     # abaixa a música (e vídeos) assim que ouve "Orion", e devolve no fim da conversa
 FATOR_ABAIXAR = 0.3       # 0.3 = a música fica em 30% do volume dela enquanto o Orion ouve e fala
 
@@ -38,7 +38,7 @@ VELOCIDADE_KOKORO = 1.0   # 1.0 = normal; 1.2 = mais rápida
 
 # ----------------------------- APPS E SITES -----------------------------
 SPOTIFY_CMD = None        # ex.: ["flatpak", "run", "com.spotify.Client"]. None = detecta sozinho
-DOTFILES = os.path.expanduser(os.environ.get("IRIS_DOTFILES", "~/dotfiles"))  # Super+End e Super+P
+DOTFILES = os.path.expanduser(os.environ.get("ORION_DOTFILES", "~/dotfiles"))  # Super+End e Super+P
 SITE_FILMES = "https://web.gocine.app/"
 
 # ------------------------------- ESTUDO -------------------------------

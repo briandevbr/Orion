@@ -4,7 +4,7 @@
 
 > 🌐 Leia em [Português](./README.md)
 
-<a href="#-security"><img src="./assets/banner-terminal.svg" width="640" alt="Animated terminal running python iris.py --dry-run. The lines appear one by one: Orion pronto (20/12 23:08) | modo: dry-run | playlists: treino; comando: desligar; Confirma? Diga sim ou não.; confirmado; [dry-run] aqui eu rodaria: systemctl poweroff (NÃO executado)."/></a>
+<a href="#-security"><img src="./assets/banner-terminal.svg" width="640" alt="Animated terminal running python orion.py --dry-run. The lines appear one by one: Orion pronto (20/12 23:08) | modo: dry-run | playlists: treino; comando: desligar; Confirma? Diga sim ou não.; confirmado; [dry-run] aqui eu rodaria: systemctl poweroff (NÃO executado)."/></a>
 
 [![Stack](https://skillicons.dev/icons?i=python,linux)](#️-technologies-used)
 
@@ -19,7 +19,7 @@
 
 A Jarvis-style voice assistant that runs entirely on your Linux PC. Say "Orion, modo estudo" ("study mode") and it opens VS Code, freeCodeCamp and a lo-fi playlist. Say "Orion, que música é essa?" ("what song is this?") and it tells you the title and artist. Say "Orion, me acorda às seis" ("wake me up at six") and at six it plays your playlist. Speech recognition is offline, with [Vosk](https://alphacephei.com/vosk/), and the voice is [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), a neural voice that also runs locally. Your speech can only pick actions from a fixed list of almost 900 phrases: no audio leaves the computer and no sentence ever becomes a terminal command. Built and tested on the author's PC (Pop!_OS 24.04 with COSMIC), and it always calls you "Senhor" ("Sir").
 
-> The project started out as **Iris**. The name changed to Orion because the recognizer mixed up "Íris" with "isso" (this) and "e" (and) (details in [Waking up](#-how-orion-understands)). The repository, the folder and the files still have `iris` in their names.
+> The project started out as **Iris**. The name changed to Orion because the recognizer mixed up "Íris" with "isso" (this) and "e" (and) (details in [Waking up](#-how-orion-understands)).
 
 > [!NOTE]
 > Orion understands Brazilian Portuguese only: the commands below are the exact Portuguese phrases, with the English meaning next to them.
@@ -46,7 +46,7 @@ A Jarvis-style voice assistant that runs entirely on your Linux PC. Say "Orion, 
 
 | Path | Description |
 |---|---|
-| `iris.py` | The brain: reads the microphone, recognizes speech with Vosk, checks for "Orion", asks for confirmation on risky actions and calls the right module. Also has the `--ouvir` and `--dry-run` modes |
+| `orion.py` | The brain: reads the microphone, recognizes speech with Vosk, checks for "Orion", asks for confirmation on risky actions and calls the right module. Also has the `--ouvir` and `--dry-run` modes |
 | `ajustes.py` | Everything you can change without touching the rest of the code: "Orion" confidence, voice, weather city, pomodoro times, projects, night mode brightness and more |
 | `frases.py` | The fixed list of phrases → action (with every variation) and the two Vosk grammars: one for commands and one for confirmation |
 | `musica.py` | Spotify over MPRIS (play, pause, next, "what song is this?") and volume through `pactl`, including lowering the music while Orion listens |
@@ -61,9 +61,9 @@ A Jarvis-style voice assistant that runs entirely on your Linux PC. Say "Orion, 
 | `palavras.json` | The 40 English words for "palavra do dia" (word of the day), with meaning and example. Edit it freely |
 | `agenda.exemplo.json` | Agenda template: copy it to `agenda.json` (kept out of git) and write it the way Orion should say it |
 | `nivel.py` | Measures the microphone for 5 s (peak and average) so you know the audio is arriving before blaming Orion |
-| `testes/` | The automated tests (`testar-iris.py`) and the fake programs (`falsos/`) that stand in for Spotify, sound, `systemctl` and the rest |
-| `assets/` | Header banner (`banner-terminal.svg`): a terminal with the real output of `iris.py --dry-run` appearing line by line, animated with CSS only |
-| `.gitignore` | Keeps the Python environment (`.venv/`), the voice models (`modelo/` and `kokoro/`), the log, the saved alarm (`iris-estado.json`) and your agenda (`agenda.json`) out of the repository |
+| `testes/` | The automated tests (`testar-orion.py`) and the fake programs (`falsos/`) that stand in for Spotify, sound, `systemctl` and the rest |
+| `assets/` | Header banner (`banner-terminal.svg`): a terminal with the real output of `orion.py --dry-run` appearing line by line, animated with CSS only |
+| `.gitignore` | Keeps the Python environment (`.venv/`), the voice models (`modelo/` and `kokoro/`), the log, the saved alarm (`orion-estado.json`) and your agenda (`agenda.json`) out of the repository |
 | `LICENSE` | The project's MIT license text |
 | `README.en.md` | This documentation in English |
 | `README.md` | This documentation in Portuguese |
@@ -87,14 +87,14 @@ A Jarvis-style voice assistant that runs entirely on your Linux PC. Say "Orion, 
 │  │        ├── ⚙️ desligar-hacker.sh
 │  │        └── ⚙️ escolher-telas.sh
 │  ├── ⚙️ rodar-testes.sh
-│  └── ⚙️ testar-iris.py
+│  └── ⚙️ testar-orion.py
 ├── 🔧 .gitignore
 ├── 🔧 agenda.exemplo.json
 ├── ⚙️ ajustes.py
 ├── ⚙️ conversa.py
 ├── ⚙️ estudo.py
 ├── ⚙️ frases.py
-├── ⚙️ iris.py
+├── ⚙️ orion.py
 ├── 🗒️ LICENSE
 ├── ⚙️ musica.py
 ├── ⚙️ nivel.py
@@ -141,7 +141,7 @@ When you say "Orion", music and videos drop to 30% of their volume and come back
 | "cancelar despertador" (cancel alarm) / "já acordei" (I'm up) | Cancels it |
 | "que horas são?" (what time is it?) · "que dia é hoje?" (what day is it?) | Says the time or the date in words |
 
-At the set time, it plays the playlist (`PLAYLIST_DESPERTADOR`, or the first one in `playlists.json`) and raises the volume to at least 40%. The alarm is saved in `iris-estado.json` and stays set if Orion restarts.
+At the set time, it plays the playlist (`PLAYLIST_DESPERTADOR`, or the first one in `playlists.json`) and raises the volume to at least 40%. The alarm is saved in `orion-estado.json` and stays set if Orion restarts.
 
 ### 📚 Study and code
 
@@ -223,7 +223,7 @@ flowchart LR
 
 <sub>Every utterance takes this path, left to right. Anything that doesn't match the list stops at Vosk (it becomes `[unk]`) or at the "Orion" check.</sub>
 
-**Listening:** `iris.py` reads the default microphone in 0.125 s chunks with `parec` (PipeWire or PulseAudio) or, if it's missing, with `arecord`. If there's an `iris-microfone` input, an optional PipeWire filter that removes noise and echo, `parec` reads from it and says "🎤 usando o Microfone limpo" ("using the clean microphone").
+**Listening:** `orion.py` reads the default microphone in 0.125 s chunks with `parec` (PipeWire or PulseAudio) or, if it's missing, with `arecord`. If there's an `orion-microfone` input, an optional PipeWire filter that removes noise and echo, `parec` reads from it and says "🎤 usando o Microfone limpo" ("using the clean microphone").
 
 **Lowering the music:** mid-sentence, as soon as "Orion" shows up in Vosk's partial result, it lowers the other sounds (Spotify, videos) through `pactl` and restores the volume when the conversation ends.
 
@@ -253,8 +253,8 @@ flowchart LR
 | Audio stays on the PC | Vosk and Kokoro run locally. Orion's only network connection is the weather, at [wttr.in](https://wttr.in), and it only sends the city name from `ajustes.py` |
 | Server only on your PC | The "abrir organize me" server listens on `127.0.0.1`, not visible to the network |
 | Safe to test | `--dry-run` simulates shutdown, reboot, suspend, lock, displays, brightness, game mode (closes nothing) and cleanup (`clean -n`); `--ouvir` shows what it heard and runs nothing |
-| One Orion at a time | A lock at `$XDG_RUNTIME_DIR/iris.lock` makes a second copy exit with "O Orion já está rodando." ("Orion is already running.") |
-| Your data stays out of git | `agenda.json`, `iris-estado.json` and `iris.log` are in `.gitignore` |
+| One Orion at a time | A lock at `$XDG_RUNTIME_DIR/orion.lock` makes a second copy exit with "O Orion já está rodando." ("Orion is already running.") |
+| Your data stays out of git | `agenda.json`, `orion-estado.json` and `orion.log` are in `.gitignore` |
 
 ```mermaid
 stateDiagram-v2
@@ -280,7 +280,7 @@ stateDiagram-v2
 | `pico` = 32767 | The sound is clipping | Lower the input volume and turn off amplification |
 | `pico` in the thousands | Microphone is fine | Go to step 2 |
 
-**2. Does it understand you?** Run `.venv/bin/python iris.py --ouvir`. Each utterance shows up with the confidence of each word and whether it would wake Orion, plus a wake counter; nothing is executed.
+**2. Does it understand you?** Run `.venv/bin/python orion.py --ouvir`. Each utterance shows up with the confidence of each word and whether it would wake Orion, plus a wake counter; nothing is executed.
 
 | What `--ouvir` shows | What it means | What to do |
 |---|---|---|
@@ -300,7 +300,7 @@ stateDiagram-v2
 | `JANELA_NOME_FRACO` · `ESPERA_CONTINUAR` | `3.0` · `0.8` | How long the command may come after a weak "Orion" · how long it waits before "Pode falar" |
 | `ESPERA_COMANDO` | `5.0` | Seconds waiting for the command after a lone "Orion" |
 | `ESPERA_CONFIRMA` | `10.0` | Seconds to answer a confirmation |
-| `MICROFONE_LIMPO` | `"iris-microfone"` | PipeWire noise and echo filter input; if it doesn't exist, Orion uses the default microphone |
+| `MICROFONE_LIMPO` | `"orion-microfone"` | PipeWire noise and echo filter input; if it doesn't exist, Orion uses the default microphone |
 | `ABAIXAR_MUSICA` · `FATOR_ABAIXAR` | `True` · `0.3` | Lowers the music to 30% while Orion listens |
 | `VOZ_KOKORO` | `"pm_alex"` | Kokoro voice (male; `"pf_dora"` is the female one); `None` uses espeak-ng |
 | `CIDADE` | `""` | Weather city, e.g. `"Recife"`; empty = wttr.in figures it out from your connection |
@@ -339,8 +339,8 @@ Prerequisites: Linux with PipeWire or PulseAudio (tested on Pop!_OS 24.04 with C
 **1. Install Orion and speech recognition:**
 
 ```bash
-git clone https://github.com/briandevbr/Iris.git ~/iris
-cd ~/iris
+git clone https://github.com/briandevbr/Orion.git ~/orion
+cd ~/orion
 python3 -m venv .venv
 .venv/bin/pip install vosk kokoro-onnx
 curl -LO https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip
@@ -369,9 +369,9 @@ Edit `agenda.json` with your appointments and, if you want, put your city in `CI
 
 ```bash
 python3 nivel.py                     # is the microphone arriving?
-.venv/bin/python iris.py --ouvir     # does it understand you? (runs nothing)
-.venv/bin/python iris.py --dry-run   # everything live, but whatever touches the PC is only simulated
-.venv/bin/python iris.py             # for real
+.venv/bin/python orion.py --ouvir     # does it understand you? (runs nothing)
+.venv/bin/python orion.py --dry-run   # everything live, but whatever touches the PC is only simulated
+.venv/bin/python orion.py             # for real
 ```
 
 At startup you'll see `Orion pronto (date time) | modo: ... | playlists: treino` and it says "Orion pronto, Senhor." ("Orion ready, Sir."). From there, just say "Orion, ...". To quit, **Ctrl + C**.
@@ -402,18 +402,18 @@ which pactl wl-paste ddcutil cosmic-screenshot cosmic-term code loginctl
 
 ```bash
 mkdir -p ~/.config/autostart
-cat > ~/.config/autostart/iris.desktop <<EOF
+cat > ~/.config/autostart/orion.desktop <<EOF
 [Desktop Entry]
 Type=Application
 Name=Orion
 Comment=Assistente de voz local
-Exec=$HOME/iris/.venv/bin/python $HOME/iris/iris.py
+Exec=$HOME/orion/.venv/bin/python $HOME/orion/orion.py
 Terminal=false
 X-GNOME-Autostart-enabled=true
 EOF
 ```
 
-When started by login, with no terminal, Orion writes everything to `iris.log`. To stop it: `pkill -f iris.py`. To remove it from login: `rm ~/.config/autostart/iris.desktop`.
+When started by login, with no terminal, Orion writes everything to `orion.log`. To stop it: `pkill -f orion.py`. To remove it from login: `rm ~/.config/autostart/orion.desktop`.
 
 ---
 
@@ -429,7 +429,7 @@ bash testes/rodar-testes.sh
 
 ## 🤝 Contributing
 
-Personal project, with no external contribution process for now. Ideas and bug reports are welcome via [issues](https://github.com/briandevbr/Iris/issues).
+Personal project, with no external contribution process for now. Ideas and bug reports are welcome via [issues](https://github.com/briandevbr/Orion/issues).
 
 ---
 

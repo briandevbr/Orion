@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
 # FALSO: VS Code. Só anota.
-echo "code $*" >> "${IRIS_FAKES:?}/log"
+echo "code $*" >> "${ORION_FAKES:?}/log"

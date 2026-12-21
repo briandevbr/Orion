@@ -15,7 +15,7 @@ from ajustes import BRILHO_DIA, BRILHO_NOITE, MONITOR_DDC, VOLUME_NOITE
 from relogio import duracao_falada
 from voz import falar
 
-RAIZ = os.environ.get("IRIS_RAIZ", "/")  # nos testes: um /proc e um /sys falsos
+RAIZ = os.environ.get("ORION_RAIZ", "/")  # nos testes: um /proc e um /sys falsos
 
 
 def _ler(caminho):

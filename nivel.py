@@ -4,7 +4,7 @@ nivel.py: mede o microfone por 5 s (pico e média) pra saber se o áudio está c
 
 Uso: python3 nivel.py   (fale normalmente enquanto ele mede)
 
-Lê o microfone padrão do mesmo jeito que a Iris (parec ou arecord, 16 kHz, mono, 16 bits).
+Lê o microfone padrão do mesmo jeito que o Orion (parec ou arecord, 16 kHz, mono, 16 bits).
 Só biblioteca padrão. Nada é gravado e nada sai do PC.
 """
 
@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 
-TAXA = 16000                 # 16 kHz, mono, 16 bits (igual à Iris)
+TAXA = 16000                 # 16 kHz, mono, 16 bits (igual ao Orion)
 SEGUNDOS = 5
 BLOCO = TAXA * 2 // 2        # bytes de 0,5 s de áudio (uma linha na tela)
 MAXIMO = 32767               # maior valor de uma amostra de 16 bits
@@ -73,7 +73,7 @@ def main():
     elif pico < 1000:
         print("⚠️  Baixo: o áudio chega, mas fraco. Fale mais perto ou suba o volume de entrada.")
     else:
-        print("✅ Microfone ok. Próximo passo: .venv/bin/python iris.py --ouvir")
+        print("✅ Microfone ok. Próximo passo: .venv/bin/python orion.py --ouvir")
 
 
 if __name__ == "__main__":

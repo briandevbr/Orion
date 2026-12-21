@@ -90,7 +90,7 @@ _frases("quanto_falta", "quanto falta", "quanto tempo falta", "como está o pomo
 for _nome in PROJETOS:
     _frases("abrir_projeto", f"abrir {_nome}", f"abrir o {_nome}", f"abrir projeto {_nome}",
             f"abrir o projeto {_nome}", arg=_nome)
-_frases("codigo_iris", "abrir o seu código", "abrir seu código", f"abrir o código do {WAKE}")
+_frases("codigo_orion", "abrir o seu código", "abrir seu código", f"abrir o código do {WAKE}")
 _frases("parar_servidor", "parar o servidor", "desligar o servidor", "fechar o servidor")
 
 _frases("status_projetos", "status dos projetos", "status do projeto", "como estão os projetos",

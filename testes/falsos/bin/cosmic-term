@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
 # FALSO: terminal do COSMIC. Só anota (e a pasta onde abriu).
-echo "cosmic-term $* (em $(basename "$PWD"))" >> "${IRIS_FAKES:?}/log"
+echo "cosmic-term $* (em $(basename "$PWD"))" >> "${ORION_FAKES:?}/log"

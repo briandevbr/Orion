@@ -1,10 +1,14 @@
 .venv/
 __pycache__/
 *.pyc
-iris.log
+orion.log
 *.wav
 modelo/
 kokoro/
-iris-estado.json
-iris-estado.json.tmp
+orion-estado.json
+orion-estado.json.tmp
 agenda.json
+# nomes antigos (Iris): continuam fora do git se sobrarem na pasta
+orion.log
+orion-estado.json
+orion-estado.json.tmp

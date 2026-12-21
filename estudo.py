@@ -195,7 +195,7 @@ def parar_servidor():
         falar("Senhor, não tem servidor que eu tenha aberto rodando.")
 
 
-def abrir_codigo_iris():
+def abrir_codigo_orion():
     falar("Abrindo o meu código, Senhor.")
     abrir_vscode(PASTA)
 

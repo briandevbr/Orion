@@ -1,7 +1,7 @@
 """
 Relógio do Orion: horas por extenso, despertador e tudo o que tem hora marcada.
 
-O rodar() do iris.py chama Iris.relogio_bate() o tempo todo. Ele roda o que venceu
+O rodar() do orion.py chama Orion.relogio_bate() o tempo todo. Ele roda o que venceu
 (despertador, pomodoro...) e fala os avisos de tarefas que rodam em segundo plano.
 Nada interrompe uma conversa: espera o Orion voltar a ficar parado.
 """

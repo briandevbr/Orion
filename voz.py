@@ -28,7 +28,7 @@ def apitar():
     tocador = _tocador()
     if not tocador:
         return
-    caminho = _arquivo("iris-bipe.wav")
+    caminho = _arquivo("orion-bipe.wav")
     if not os.path.exists(caminho):
         with wave.open(caminho, "wb") as w:
             w.setnchannels(1)
@@ -42,7 +42,7 @@ def apitar():
         pass
 
 
-def vozes_da_iris():
+def vozes_do_orion():
     """Vozes femininas do espeak-ng, da melhor pra reserva: a sua (VOZ), a br4 do MBROLA e a pt-br+f3."""
     vozes = [VOZ] if VOZ else []
     if shutil.which("mbrola") and os.path.exists("/usr/share/mbrola/br4/br4"):
@@ -146,10 +146,10 @@ def falar(texto, lembrar_fala=True):
     if lembrar_fala:
         lembrar(texto)
     tocador = _tocador()
-    caminho = _arquivo("iris-fala.wav")
+    caminho = _arquivo("orion-fala.wav")
     if tocador and falar_kokoro(texto, caminho, tocador):
         return
-    if _falar_espeak(texto, caminho, tocador, vozes_da_iris(), VELOCIDADE_VOZ):
+    if _falar_espeak(texto, caminho, tocador, vozes_do_orion(), VELOCIDADE_VOZ):
         return
     if shutil.which("spd-say"):
         try:
@@ -166,7 +166,7 @@ def falar_ingles(texto, devagar=False):
     print(f"🔊 [en] {texto}")
     lembrar(texto, "en")
     tocador = _tocador()
-    caminho = _arquivo("iris-fala.wav")
+    caminho = _arquivo("orion-fala.wav")
     if tocador and falar_kokoro(texto, caminho, tocador, voz=VOZ_KOKORO_INGLES, lingua="en-us",
                                 velocidade=0.8 if devagar else 1.0):
         return
