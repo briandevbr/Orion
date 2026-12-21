@@ -8,15 +8,16 @@
 
 [![Stack](https://skillicons.dev/icons?i=python,linux)](#️-tecnologias-usadas)
 
-[![Status](https://img.shields.io/badge/status-MVP-orange?style=flat-square)](#️-comandos-de-voz)
+[![Status](https://img.shields.io/badge/status-em%20evolu%C3%A7%C3%A3o-orange?style=flat-square)](#️-comandos-de-voz)
 [![Áudio](https://img.shields.io/badge/%C3%A1udio-100%25%20local-2F81F7?style=flat-square)](#-segurança)
+[![Testes](https://img.shields.io/badge/testes-186%20passando-3FB950?style=flat-square)](#-testes)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-yellow?style=flat-square)](./LICENSE)
 
-`Python · Vosk offline + Spotify via D-Bus · MIT`
+`Python · Vosk offline + voz Kokoro + Spotify via D-Bus · MIT`
 
 </div>
 
-Assistente de voz que roda inteiro no seu PC Linux: você fala "Iris, tocar treino" e o Spotify abre e toca a playlist. O reconhecimento é offline, com o [Vosk](https://alphacephei.com/vosk/), e a voz só escolhe comandos de uma lista fixa: nenhum áudio sai do computador e nenhuma frase vira comando de terminal. **MVP:** tocar playlist, pausar, continuar e desligar o PC com confirmação por voz, rodando no PC do autor (Pop!_OS 24.04 com COSMIC).
+Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala "Iris, modo estudo" e ela abre o VS Code, o freeCodeCamp e um lo-fi. Fala "Iris, que música é essa?" e ela diz o nome e o artista. Fala "Iris, me acorda às seis" e às seis ela toca a sua playlist. O reconhecimento é offline, com o [Vosk](https://alphacephei.com/vosk/), e a voz é a [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), neural e também local. A fala só escolhe ações de uma lista fixa de quase 900 frases: nenhum áudio sai do computador e nenhuma frase vira comando de terminal. Feita e testada no PC do autor (Pop!_OS 24.04 com COSMIC), e ela sempre te chama de "Senhor".
 
 ---
 
@@ -30,6 +31,7 @@ Assistente de voz que roda inteiro no seu PC Linux: você fala "Iris, tocar trei
 - [🩺 Quando a Iris não te ouve](#-quando-a-iris-não-te-ouve)
 - [⚙️ Tecnologias usadas](#️-tecnologias-usadas)
 - [🚀 Como rodar](#-como-rodar)
+- [🧪 Testes](#-testes)
 - [🤝 Contribuindo](#-contribuindo)
 - [📄 Licença](#-licença)
 
@@ -39,11 +41,24 @@ Assistente de voz que roda inteiro no seu PC Linux: você fala "Iris, tocar trei
 
 | Caminho | Descrição |
 |---|---|
-| `iris.py` | O assistente inteiro (481 linhas): lê o microfone, reconhece a fala com o Vosk, confere a lista fixa de comandos e controla o Spotify e o desligamento. As opções de ajuste ficam no topo do arquivo |
+| `iris.py` | O cérebro: ouve o microfone, reconhece a fala com o Vosk, confere o "Íris", pede confirmação nas ações perigosas e chama o módulo certo. Também tem os modos `--ouvir` e `--dry-run` |
+| `ajustes.py` | Tudo o que dá pra mudar sem mexer no resto do código: confiança do "Íris", voz, cidade do clima, tempos do pomodoro, projetos, brilho do modo noite e outros |
+| `frases.py` | A lista fixa de frases → ação (com todas as variações) e as duas gramáticas do Vosk: a dos comandos e a da confirmação |
+| `musica.py` | Spotify pelo MPRIS (tocar, pausar, próxima, "que música é essa?") e volume pelo `pactl`, inclusive abaixar a música enquanto a Iris te ouve |
+| `voz.py` | A voz: Kokoro (`pf_dora` em português, `af_heart` em inglês), com espeak-ng, spd-say e bipe de reserva. Guarda a última resposta pro "repete" |
+| `relogio.py` | Despertador, soneca e avisos com hora marcada; fala horas e datas por extenso |
+| `estudo.py` | Modo estudo, pomodoro, abrir projeto com servidor local, status do git, leitura em inglês e palavra do dia |
+| `pc.py` | Saúde do PC (CPU, memória, temperatura, disco, bateria), print, faxina e brilho do monitor |
+| `sistema.py` | Desligar e reiniciar com a barra do dotfiles, bloquear, suspender, telas (Super+P) e sites fixos |
+| `rotina.py` | Modo jogo, modo cinema, "tô saindo" e "voltei", data, clima e agenda |
+| `conversa.py` | Obrigado, repete, ajuda, "tudo bem?", "quem é você?" e "esquece" |
 | `playlists.json` | Mapa nome falado → playlist do Spotify (`{"treino": "spotify:playlist:ID"}`). Cada nome vira um comando "tocar {nome}" |
+| `palavras.json` | As 40 palavras em inglês da "palavra do dia" (palavra, significado e exemplo). Dá pra editar à vontade |
+| `agenda.exemplo.json` | Modelo da agenda: copie pra `agenda.json` (que fica fora do git) e escreva do jeito que a Iris deve falar |
 | `nivel.py` | Mede o microfone por 5 s (pico e média) pra saber se o áudio está chegando antes de culpar a Iris |
+| `testes/` | Os testes automáticos (`testar-iris.py`) e os programas falsos (`falsos/`) que entram no lugar do Spotify, do som, do `systemctl` e do resto |
 | `assets/` | Banner do cabeçalho (`banner-terminal.svg`): terminal com a saída real do `iris.py --dry-run` aparecendo linha por linha, animado só com CSS |
-| `.gitignore` | Deixa fora do repositório o ambiente Python (`.venv/`), o modelo de voz (`modelo/`) e o log (`iris.log`), que são criados na instalação |
+| `.gitignore` | Deixa fora do repositório o ambiente Python (`.venv/`), os modelos de voz (`modelo/` e `kokoro/`), o log, o despertador salvo (`iris-estado.json`) e a sua agenda (`agenda.json`) |
 | `LICENSE` | Texto da licença MIT do projeto |
 | `README.en.md` | Esta documentação em inglês |
 | `README.md` | Esta documentação em português |
@@ -56,32 +71,132 @@ Assistente de voz que roda inteiro no seu PC Linux: você fala "Iris, tocar trei
 🗂️
 ├── 📁 assets
 │  └── 🖼️ banner-terminal.svg
+├── 📁 testes
+│  ├── 📁 dados
+│  │  └── 🔧 clima.json
+│  ├── 📁 falsos
+│  │  ├── 📁 bin
+│  │  │  └── ⚙️ code, cosmic-screenshot, cosmic-term, dbus-send, ddcutil, flatpak, loginctl, pactl, paplay, pkill, python3, systemctl, wl-paste, xdg-open, xdg-user-dir
+│  │  └── 📁 dotfiles
+│  │     └── 📁 atalhos-do-sistema
+│  │        ├── ⚙️ desligar-hacker.sh
+│  │        └── ⚙️ escolher-telas.sh
+│  ├── ⚙️ rodar-testes.sh
+│  └── ⚙️ testar-iris.py
 ├── 🔧 .gitignore
+├── 🔧 agenda.exemplo.json
+├── ⚙️ ajustes.py
+├── ⚙️ conversa.py
+├── ⚙️ estudo.py
+├── ⚙️ frases.py
 ├── ⚙️ iris.py
 ├── 🗒️ LICENSE
+├── ⚙️ musica.py
 ├── ⚙️ nivel.py
+├── 🔧 palavras.json
+├── ⚙️ pc.py
 ├── 🔧 playlists.json
 ├── 🇺🇸 README.en.md
-└── 🇧🇷 README.md
+├── 🇧🇷 README.md
+├── ⚙️ relogio.py
+├── ⚙️ rotina.py
+├── ⚙️ sistema.py
+└── ⚙️ voz.py
 ```
 
 ---
 
 ## 🗣️ Comandos de voz
 
+Toda frase começa com "Iris" ("Iris, pausar"). Entre aspas está a frase principal e, depois da barra, outras formas que também valem. ⚠️ = pede confirmação antes.
+
+### 🎵 Música e volume
+
 | Você fala | O que a Iris faz |
 |---|---|
-| "Iris, tocar treino" | Abre o Spotify se estiver fechado (espera até 20 s ele subir) e toca a playlist `treino` do `playlists.json` |
-| "Iris, pausar" | Pausa a música |
-| "Iris, continuar" | Volta a tocar; se o Spotify estiver fechado, avisa em vez de abrir |
-| "Iris, desligar o computador" | Pergunta "Confirma? Diga sim ou não." e só desliga com "sim" dito em até 10 s |
-| "Iris" (sozinho) | Dá um bipe e espera o comando por 5 s |
-| "Iris" + algo fora da lista | Não executa nada: responde "Não entendi." ou, se só reconheceu o "Iris", dá o bipe e espera o comando |
+| "tocar treino" | Abre o Spotify se estiver fechado e toca a playlist `treino` do `playlists.json` |
+| "pausar" · "continuar" | Pausa ou volta a tocar |
+| "próxima" / "pular", "pular essa", "próxima música" | Pula pra próxima faixa |
+| "voltar" / "música anterior", "voltar a música" | Volta pra faixa anterior |
+| "que música é essa?" / "o que está tocando?", "nome da música" | Fala o nome da música e o artista |
+| "volume cinquenta" / "volume em trinta", "volume máximo", "volume mínimo" | Muda o volume do PC (de dez em dez) |
+| "aumentar o volume" / "mais alto" · "abaixa o volume" / "mais baixo" | Sobe ou desce 10% |
+| "qual é o volume?" | Fala o volume atual |
+| "mudo" / "silêncio" · "tirar do mudo" / "voltar o som" | Liga ou desliga o mudo |
 
-**Frase exata:** a Iris só reconhece essas frases. "Toca treino", "pausa" e "continua" não valem. Cada nome novo no `playlists.json` vira um "tocar {nome}" sozinho; se o modelo de voz não conhecer alguma palavra do nome (um nome em inglês, por exemplo), a Iris avisa ao iniciar e deixa esse comando de fora.
+Quando você fala "Iris", a música e os vídeos abaixam pra 30% do volume deles e voltam ao normal quando a conversa termina.
 
-> [!NOTE]
-> O "tocar" usa o `OpenUri` do Spotify pelo MPRIS. Em algumas versões do app pra Linux, ele só abre a página da playlist sem dar play. Nesse caso a Iris manda `Play` logo em seguida, e o Spotify pode retomar a música que estava tocando antes em vez da playlist.
+### ⏰ Despertador, hora e data
+
+| Você fala | O que a Iris faz |
+|---|---|
+| "me acorda às seis" / "despertador às sete e meia da manhã", "despertador para as dez da noite" | Marca o despertador. Vale "e quinze", "e meia" e "da manhã", "da tarde", "da noite", "da madrugada". Sem o período, ela escolhe o próximo horário que ainda não passou |
+| "soneca" / "mais cinco minutos", "mais dez minutos" | Adia o despertador que está tocando |
+| "quando é o despertador?" | Fala pra quando está marcado |
+| "cancelar despertador" / "já acordei" | Desmarca |
+| "que horas são?" · "que dia é hoje?" | Fala a hora ou a data por extenso |
+
+Na hora marcada, ela toca a playlist (`PLAYLIST_DESPERTADOR`, ou a primeira do `playlists.json`) e sobe o volume pra pelo menos 40%. O despertador fica salvo no `iris-estado.json` e continua marcado se a Iris reiniciar.
+
+### 📚 Estudo e código
+
+| Você fala | O que a Iris faz |
+|---|---|
+| "modo estudo" / "bora estudar", "hora de estudar" | Abre o VS Code, o freeCodeCamp e uma playlist lo-fi (ou a sua playlist `estudo`) |
+| "pomodoro" / "modo foco" | 25 min de foco e 5 de pausa (15 depois de 4 focos), falando cada troca |
+| "quanto falta?" · "parar pomodoro" | Fala o tempo que falta ou encerra |
+| "abrir organize me" / "abrir o projeto organize me" | Abre o projeto no VS Code e sobe o servidor local em `http://127.0.0.1:5500` (ou `npm run dev`, se tiver `package.json`) |
+| "parar o servidor" | Desliga o servidor que ela subiu |
+| "abrir o seu código" | Abre o código da própria Iris no VS Code |
+| "status dos projetos" / "status do organize me", "status da íris" | Lê o git em voz alta: branch, arquivos mudados e commits por enviar ou baixar. Só lê, nunca muda nada |
+| "lê em inglês" / "lê em inglês devagar", "lê isso" | Lê o texto que você copiou (Ctrl + C), com a voz em inglês ou em português |
+| "palavra do dia" · "outra palavra" · "repete devagar" | Ensina uma palavra em inglês com significado e exemplo |
+
+Os projetos ficam no `PROJETOS` do `ajustes.py`: cada nome novo vira um "abrir {nome}" e um "status do {nome}".
+
+### 💻 PC
+
+| Você fala | O que a Iris faz |
+|---|---|
+| "como tá o pê cê?" / "temperatura do computador", "status do computador" | Fala CPU, memória, temperatura, disco livre, há quanto tempo está ligado e a bateria |
+| "print" / "tira um print", "captura de tela" | Salva a tela na pasta Imagens |
+| "bloquear" / "travar a tela" | Tranca a tela |
+| "suspender" ⚠️ | Suspende o PC |
+| "reiniciar" ⚠️ | Reinicia com a mesma barra do desligar, que dá pra cancelar |
+| "desligar o computador" ⚠️ | Desliga com a barra do dotfiles |
+| "faxina" / "limpar o computador" ⚠️ | Roda o `clean` do dotfiles num terminal (a senha é pedida lá) e fala quanto espaço liberou |
+| "modo noite" · "modo dia" | Brilho do monitor em 30% e volume em 20% · brilho em 80% |
+| "brilho cinquenta" · "mais brilho" · "menos brilho" | Muda o brilho do monitor externo |
+| "espelhar tela" · "estender tela" · "só monitor" · "só notebook" | Muda as telas, igual ao Super+P |
+
+### 🎮 Lazer e rotina
+
+| Você fala | O que a Iris faz |
+|---|---|
+| "modo jogo" / "bora jogar" ⚠️ | Fecha o VS Code e o Chrome e abre o Minecraft |
+| "modo cinema" / "hora do filme" | Pausa a música, deixa só o monitor ligado e abre o Gocine |
+| "abrir filmes" · "abrir maine craft" | Abre o Gocine ou o Minecraft |
+| "tô saindo" / "já volto", "fui" | Pausa a música e tranca a tela; o monitor apaga sozinho pela economia de energia |
+| "voltei" / "cheguei" | Diz quanto tempo você ficou fora e solta a música, se ela estava tocando |
+| "bom dia" · "boa tarde" | Saudação, hora, data, clima e agenda do dia |
+| "boa noite" | De noite: o clima e a agenda de amanhã e o horário do despertador |
+| "clima" / "previsão de amanhã", "vai chover?" | Fala o tempo agora ou amanhã |
+| "agenda" / "o que tenho amanhã?" | Lê os compromissos do `agenda.json` |
+
+### 💬 Conversa
+
+| Você fala | O que a Iris faz |
+|---|---|
+| "obrigado" / "valeu" | "Às ordens, Senhor." (e variações) |
+| "repete" / "fala de novo" | Repete a última resposta |
+| "ajuda" / "o que você sabe fazer?" | Fala um resumo e mostra a lista completa no terminal |
+| "tudo bem?" · "quem é você?" · "esquece" | Responde ou deixa pra lá |
+| "Iris" (sozinho) | Responde "Pode falar, Senhor." e espera o comando por 5 s |
+| "Iris" + algo fora da lista | Não executa nada: responde "Não entendi." |
+
+**Confirmação:** depois do "Confirma, Senhor?", diga **"pode"**, **"confirmo"** ou **"sim"** em até 10 s. "Não", "cancela", qualquer outra coisa ou silêncio cancelam. O "sim" é curto e às vezes não é reconhecido: "pode" e "confirmo" são os mais garantidos.
+
+**Frase exata:** a Iris só reconhece as frases da lista, com as variações acima. "Volume cem" não existe, porque soa igual a "sim"; use "volume máximo". Se o modelo de voz não conhecer alguma palavra de um nome do `playlists.json` ou do `PROJETOS` (um nome em inglês, por exemplo), a Iris avisa ao iniciar e deixa esse comando de fora.
 
 ---
 
@@ -91,22 +206,29 @@ Assistente de voz que roda inteiro no seu PC Linux: você fala "Iris, tocar trei
 flowchart LR
   A["Microfone<br/>parec ou arecord · 16 kHz"] --> B["Vosk offline<br/>só as frases da lista"]
   B --> C{"Íris é a 1ª palavra<br/>com confiança ≥ 0,70?"}
-  C -->|sim| D["Lista fixa<br/>tocar · pausar · continuar · desligar"]
+  C -->|sim| D["Lista fixa<br/>~900 frases → 56 ações"]
   C -->|não| F["Ignora em silêncio"]
-  D --> E["Spotify via D-Bus<br/>ou systemctl poweroff"]
+  D --> G{"Ação perigosa?"}
+  G -->|sim| H["Confirma, Senhor?<br/>gramática só de sim e não"]
+  G -->|não| E["Executa<br/>Spotify, pactl, apps, systemctl"]
+  H -->|pode, confirmo, sim| E
   classDef etapa stroke:#2F81F7,stroke-width:2px
-  class A,B,C,D,E etapa
+  class A,B,C,D,E,G,H etapa
 ```
 
 <sub>Toda fala percorre esse caminho, da esquerda pra direita. O que não bate com a lista para no Vosk (vira `[unk]`) ou na checagem do "Íris".</sub>
 
 **Ouvir:** o `iris.py` lê o microfone padrão em pedaços de 0,125 s com o `parec` (PipeWire ou PulseAudio) ou, se ele não existir, com o `arecord`.
 
-**Reconhecer:** o Vosk recebe a lista de frases possíveis (o "Íris", os comandos com e sem "Íris" na frente, "sim" e "não") e só pode responder uma delas. Falando livre, o modelo pequeno de português erra cerca de 1 em cada 3 palavras no teste do Common Voice, segundo a [página de modelos do Vosk](https://alphacephei.com/vosk/models); presa à lista, ele só precisa escolher entre poucas frases.
+**Abaixar a música:** no meio da fala, assim que o "Íris" aparece no resultado parcial do Vosk, ela abaixa os outros sons (Spotify, vídeos) pelo `pactl` e devolve o volume no fim da conversa.
+
+**Reconhecer:** o Vosk recebe a lista de frases possíveis (os comandos com e sem "Íris" na frente) e só pode responder uma delas. Falando livre, o modelo pequeno de português erra cerca de 1 em cada 3 palavras no teste do Common Voice, segundo a [página de modelos do Vosk](https://alphacephei.com/vosk/models); presa à lista, ele só precisa escolher entre frases conhecidas. Enquanto espera um "sim", ela troca pra uma gramática pequena, só de sim, não e algumas "iscas" (palavras parecidas com "sim", como "assim" e "cinco", que só cancelam). Com a lista grande, um "sim" curto virava "cinco" ou "saindo".
 
 **Ativar:** "Íris" precisa ser a **primeira** palavra reconhecida da fala e ter confiança de pelo menos `CONFIANCA_MINIMA`: em "pausar, Íris", por exemplo, nada acontece.
 
-**Executar:** o resto da frase vai pra função `interpretar()`, que compara com a lista fixa e devolve uma ação ou nada. O Spotify recebe `OpenUri`, `Play` e `Pause` pelo [MPRIS](https://specifications.freedesktop.org/mpris-spec/latest/), e o app é aberto pelo jeito que foi instalado: Flatpak, Snap ou .deb, descoberto sozinho.
+**Executar:** o resto da frase vai pra função `interpretar()`, que compara com a lista fixa e devolve uma ação ou nada. Cada ação chama o seu módulo: o Spotify recebe `OpenUri`, `Play`, `Pause`, `Next` e `Previous` pelo [MPRIS](https://specifications.freedesktop.org/mpris-spec/latest/), o volume vai pelo `pactl` e os programas abrem com uma lista fixa de argumentos.
+
+**Falar:** a resposta sai pela Kokoro, que gera o áudio no próprio PC, só com o processador. Textos longos (a leitura e o "bom dia") saem em pedaços, pra ela começar a falar logo. Sem a pasta `kokoro/`, ela usa o espeak-ng; sem nada, só bipe e texto no terminal.
 
 ---
 
@@ -115,23 +237,29 @@ flowchart LR
 | Regra | Como o código garante |
 |---|---|
 | A voz nunca vira comando de terminal | O texto só passa pela `interpretar()`, que compara a frase com a lista fixa. Nenhum comando é montado a partir do que foi dito e nada roda com `shell=True` |
-| Desligar pede confirmação | Só "sim" dito em até 10 s desliga; "não", qualquer outra frase ou silêncio cancelam |
+| Endereços fixos | Os sites (freeCodeCamp, Gocine) e o endereço do clima ficam no `ajustes.py`. A fala só escolhe *qual* abrir |
+| Ação perigosa pede confirmação | Desligar, reiniciar, suspender, modo jogo e faxina só rodam com "pode", "confirmo" ou "sim" em até 10 s; "não", qualquer outra frase ou silêncio cancelam |
+| Desligar e reiniciar com saída | Os dois passam pela barra do `desligar-hacker.sh` do dotfiles, que dá pra cancelar antes do fim |
+| O git é só leitura | O "status dos projetos" só roda `git status` (com `GIT_OPTIONAL_LOCKS=0`, que nem a trava do git cria); nunca faz commit, pull ou push |
+| A senha não passa pela Iris | A faxina abre o `clean` num terminal visível e o `sudo` pede a senha lá, pra você |
 | Só toca playlist do arquivo | A URI é conferida (`spotify:playlist:` + 22 caracteres); um ID que ainda é `ID_AQUI` é recusado com aviso |
-| O áudio fica no PC | O Vosk roda local e a Iris não abre conexão de rede: ela fala com o Spotify pelo D-Bus da própria sessão |
-| Dá pra testar sem medo | `--dry-run` só mostra o `systemctl poweroff`; `--ouvir` mostra o que ouviu e não executa nada |
+| O áudio fica no PC | O Vosk e a Kokoro rodam local. A única conexão de rede da Iris é o clima, no [wttr.in](https://wttr.in), e só leva o nome da cidade do `ajustes.py` |
+| Servidor só no seu PC | O servidor do "abrir organize me" escuta em `127.0.0.1`, não aparece pra rede |
+| Dá pra testar sem medo | `--dry-run` simula desligar, reiniciar, suspender, bloquear, telas, brilho, modo jogo (não fecha nada) e faxina (`clean -n`); `--ouvir` mostra o que ouviu e não executa nada |
 | Uma Iris por vez | Uma trava em `$XDG_RUNTIME_DIR/iris.lock` faz a segunda cópia sair com "A Iris já está rodando." |
+| Seus dados fora do git | `agenda.json`, `iris-estado.json` e `iris.log` estão no `.gitignore` |
 
 ```mermaid
 stateDiagram-v2
   direction LR
-  Parado --> Confirmando: "Iris, desligar o computador"
-  Confirmando --> Desligando: "sim" em até 10 s
+  Parado --> Confirmando: desligar, reiniciar, suspender, modo jogo ou faxina
+  Confirmando --> Executando: "pode", "confirmo" ou "sim" em até 10 s
   Confirmando --> Parado: "não", outra frase ou 10 s de silêncio
   classDef estado stroke:#2F81F7,stroke-width:2px
-  class Parado, Confirmando, Desligando estado
+  class Parado, Confirmando, Executando estado
 ```
 
-<sub>Borda azul = estado da Iris no desligamento. Com `--dry-run`, o "Desligando" só mostra o comando, sem executar. Os 10 s contam a partir do fim da pergunta.</sub>
+<sub>Borda azul = estado da Iris numa ação perigosa. Com `--dry-run`, o "Executando" só mostra o que faria, sem executar. Os 10 s contam a partir do fim da pergunta.</sub>
 
 ---
 
@@ -150,31 +278,45 @@ stateDiagram-v2
 | O que aparece no `--ouvir` | O que quer dizer | O que fazer |
 |---|---|---|
 | Nada | O áudio não chega | Voltar pro passo 1 |
-| `[unk]` | Ouviu som, mas a frase não bate com a lista | Falar a frase exata ("tocar", não "toca") |
+| `[unk]` | Ouviu som, mas a frase não bate com a lista | Falar uma frase da lista ("tocar", não "toca") |
 | `iris(0.55) ...` sem `→ ATIVARIA` | Entendeu "Íris", mas a confiança ficou abaixo do mínimo | Baixar o `CONFIANCA_MINIMA` |
 | `→ ATIVARIA` quando você falou outra palavra ("Eris", "ir") | Falso disparo | Subir o `CONFIANCA_MINIMA` |
+| A confirmação cancela mesmo dizendo "sim" | O "sim" curto não foi reconhecido | Responder "pode" ou "confirmo" |
 
-**Os ajustes** ficam no topo do `iris.py`:
+**Os ajustes** ficam no `ajustes.py`. Os principais:
 
 | Ajuste | Padrão | Pra que serve |
 |---|---|---|
-| `USAR_GRAMATICA` | `True` | `True` = só as frases da lista. `False` = fala livre, mais pesado e erra mais |
 | `CONFIANCA_MINIMA` | `0.70` | Confiança mínima do "Íris" (0 a 1) |
 | `ESPERA_COMANDO` | `5.0` | Segundos esperando o comando depois de um "Iris" sozinho |
-| `ESPERA_CONFIRMA` | `10.0` | Segundos pra responder "sim" ou "não" no desligar |
-| `SPOTIFY_CMD` | `None` | Força o comando que abre o Spotify, ex. `["flatpak", "run", "com.spotify.Client"]`; `None` descobre sozinho |
+| `ESPERA_CONFIRMA` | `10.0` | Segundos pra responder na confirmação |
+| `ABAIXAR_MUSICA` · `FATOR_ABAIXAR` | `True` · `0.3` | Abaixa a música pra 30% enquanto a Iris te ouve |
+| `VOZ_KOKORO` | `"pf_dora"` | Voz da Kokoro; `None` usa o espeak-ng |
+| `CIDADE` | `""` | Cidade do clima, ex. `"Recife"`; vazio = o wttr.in descobre pela sua internet |
+| `PROJETOS` · `PASTA_PROJETOS` | `organize me` · `~/Documents/projetos` | Projetos do "abrir" e do "status" |
+| `POMODORO_FOCO` · `POMODORO_PAUSA` | `25` · `5` | Minutos do pomodoro |
+| `BRILHO_NOITE` · `VOLUME_NOITE` | `30` · `20` | O que o "modo noite" faz |
+| `PLAYLIST_DESPERTADOR` | `None` | Playlist do despertador; `None` = a primeira do `playlists.json` |
+| `MINECRAFT_CMD` · `CODE_CMD` · `SPOTIFY_CMD` | `None` | Força o comando que abre cada app; `None` descobre sozinho (deb, Flatpak ou Snap) |
+| `DOTFILES` | `~/dotfiles` | Onde estão a barra de desligar, o `escolher-telas.sh` e o `clean` |
 
 ---
 
 ## ⚙️ Tecnologias usadas
 
-- [Python 3](https://docs.python.org/pt-br/3/): o assistente (`iris.py`) e o medidor de microfone (`nivel.py`), só com a biblioteca padrão além do Vosk
+- [Python 3](https://docs.python.org/pt-br/3/): a Iris inteira, só com a biblioteca padrão além do Vosk e da Kokoro
 - [Vosk](https://alphacephei.com/vosk/): reconhecimento de voz offline, preso às frases da lista
 - [vosk-model-small-pt-0.3](https://alphacephei.com/vosk/models): modelo de português de 31 MB, baixado à parte (fica fora do repositório)
-- [MPRIS](https://specifications.freedesktop.org/mpris-spec/latest/) via [`dbus-send`](https://dbus.freedesktop.org/doc/dbus-send.1.html): o padrão do Linux pra controlar players de música, que já vem no sistema
+- [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx): a voz neural da Iris, rodando local no processador; o modelo (cerca de 120 MB) também é baixado à parte
+- [espeak-ng](https://github.com/espeak-ng/espeak-ng) (opcional): voz de reserva quando a Kokoro não está instalada
+- [MPRIS](https://specifications.freedesktop.org/mpris-spec/latest/) via [`dbus-send`](https://dbus.freedesktop.org/doc/dbus-send.1.html): o padrão do Linux pra controlar players de música
+- [`pactl`](https://manpages.ubuntu.com/manpages/noble/man1/pactl.1.html): volume, mudo e abaixar a música (PipeWire ou PulseAudio)
 - [`parec`](https://manpages.ubuntu.com/manpages/noble/man1/pacat.1.html) ou `arecord`: leem o microfone padrão em 16 kHz, mono
-- [espeak-ng](https://github.com/espeak-ng/espeak-ng) (opcional, ou `spd-say`): a voz da Iris ("Confirma?", "Não entendi."); sem ele, só bipe e texto no terminal
-- [`systemctl`](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html): desliga o PC com `systemctl poweroff`
+- [`ddcutil`](https://www.ddcutil.com/) (opcional): brilho do monitor externo pelo DDC/CI
+- `cosmic-screenshot` e `cosmic-term`: o print e o terminal da faxina, que já vêm no COSMIC
+- [`wl-paste`](https://github.com/bugaevc/wl-clipboard) (opcional): lê o texto copiado pro "lê em inglês"
+- [`loginctl` e `systemctl`](https://www.freedesktop.org/software/systemd/man/latest/): bloquear, suspender, reiniciar e desligar
+- [wttr.in](https://github.com/chubin/wttr.in): previsão do tempo em JSON, sem cadastro nem chave
 - [XDG Autostart](https://specifications.freedesktop.org/autostart-spec/latest/): liga a Iris sozinha no login
 
 ---
@@ -183,32 +325,67 @@ stateDiagram-v2
 
 Pré-requisitos: Linux com PipeWire ou PulseAudio (testado no Pop!_OS 24.04 com COSMIC), [Python 3](https://www.python.org/downloads/) com `venv`, o [Spotify pra Linux](https://www.spotify.com/br-pt/download/linux/) (deb, Snap ou Flatpak) e um microfone.
 
+**1. Instalar a Iris e o reconhecimento de voz:**
+
 ```bash
 git clone https://github.com/briandevbr/Iris.git ~/iris
 cd ~/iris
 python3 -m venv .venv
-.venv/bin/pip install vosk
+.venv/bin/pip install vosk kokoro-onnx
 curl -LO https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip
 python3 -m zipfile -e vosk-model-small-pt-0.3.zip . && mv vosk-model-small-pt-0.3 modelo && rm vosk-model-small-pt-0.3.zip
 ```
 
-**Sua playlist:** no Spotify, abra a playlist → **···** → **Compartilhar** → **Copiar link da playlist**. O ID é o trecho entre `/playlist/` e o `?`. Coloque no `playlists.json` assim: `"treino": "spotify:playlist:SEU_ID"`.
+**2. Baixar a voz Kokoro** (cerca de 120 MB, fica na pasta `kokoro/`):
 
-**Rodando, do teste mais seguro pro mais completo:**
+```bash
+mkdir -p kokoro
+curl -L -o kokoro/kokoro-v1.0.int8.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx
+curl -L -o kokoro/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+```
+
+**3. Sua playlist:** no Spotify, abra a playlist → **···** → **Compartilhar** → **Copiar link da playlist**. O ID é o trecho entre `/playlist/` e o `?`. Coloque no `playlists.json` assim: `"treino": "spotify:playlist:SEU_ID"`.
+
+**4. Sua agenda e sua cidade (opcional):**
+
+```bash
+cp agenda.exemplo.json agenda.json
+```
+
+Edite o `agenda.json` com os seus compromissos e, se quiser, ponha a sua cidade no `CIDADE` do `ajustes.py`.
+
+**5. Rodando, do teste mais seguro pro mais completo:**
 
 ```bash
 python3 nivel.py                     # o microfone está chegando?
 .venv/bin/python iris.py --ouvir     # ela entende você? (não executa nada)
-.venv/bin/python iris.py --dry-run   # tudo valendo, mas o desligar só é simulado
+.venv/bin/python iris.py --dry-run   # tudo valendo, mas o que mexe no PC só é simulado
 .venv/bin/python iris.py             # pra valer
 ```
 
-Ao iniciar aparece `Iris pronta (data hora) | modo: ... | playlists: treino`. A partir daí é só falar "Iris, ...". Pra sair, **Ctrl + C**.
+Ao iniciar aparece `Iris pronta (data hora) | modo: ... | playlists: treino` e ela fala "Iris pronta, Senhor.". A partir daí é só falar "Iris, ...". Pra sair, **Ctrl + C**.
+
+**Programas que algumas funções usam** (a Iris avisa por voz quando falta um):
+
+| Função | Programa | Como conferir |
+|---|---|---|
+| Volume, mudo, abaixar a música | `pactl` | Já vem com o PipeWire |
+| Print e terminal da faxina | `cosmic-screenshot`, `cosmic-term` | Já vêm no COSMIC |
+| "Lê em inglês" | `wl-paste` | `sudo apt install wl-clipboard` |
+| Brilho e modo noite | `ddcutil` | `sudo apt install ddcutil` e DDC/CI ligado no menu do monitor |
+| Modo estudo, abrir projeto | VS Code (`code`) | deb, Flatpak ou Snap |
+| Desligar, reiniciar, telas e faxina | dotfiles em `~/dotfiles` | Muda o caminho no `DOTFILES` do `ajustes.py` |
+
+```bash
+which pactl wl-paste ddcutil cosmic-screenshot cosmic-term code loginctl
+```
 
 **Pegadinhas:**
 - `python3 -m venv` reclamando de `ensurepip`: falta um pacote do sistema, `sudo apt install python3-venv`.
-- Sem o `espeak-ng`, a Iris não fala e o "Confirma?" vira só um bipe. Pra ter voz: `sudo apt install espeak-ng`.
+- Sem a pasta `kokoro/`, a voz cai pro espeak-ng (mais robótica). Sem ele também, a Iris só apita.
 - `nivel.py` com pico 0: veja [Quando a Iris não te ouve](#-quando-a-iris-não-te-ouve).
+- O despertador só toca com o PC ligado e a Iris rodando: com o PC suspenso, ele não acorda sozinho.
+- O clima precisa de internet. Sem ela, o "bom dia" pula o clima e o "Iris, clima" avisa.
 
 **Ligar sozinha no login:**
 
@@ -229,6 +406,16 @@ Iniciada pelo login, sem terminal, a Iris escreve tudo no `iris.log`. Pra parar:
 
 ---
 
+## 🧪 Testes
+
+```bash
+bash testes/rodar-testes.sh
+```
+
+São 186 testes que rodam em menos de um minuto e não mexem no PC. O `rodar-testes.sh` põe os programas falsos de `testes/falsos/bin` na frente do `PATH`: o `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros só anotam o que receberam. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
+
+---
+
 ## 🤝 Contribuindo
 
 Projeto pessoal, sem processo de contribuição externa no momento. Ideias e bugs são bem-vindos via [issues](https://github.com/briandevbr/Iris/issues).
@@ -237,7 +424,7 @@ Projeto pessoal, sem processo de contribuição externa no momento. Ideias e bug
 
 ## 📄 Licença
 
-Distribuído sob a licença [MIT](./LICENSE): use, estude e adapte à vontade, mantendo o aviso de copyright. O modelo de voz do Vosk não vem no repositório: ele é baixado à parte e segue a licença Apache 2.0 dos autores dele. O banner do cabeçalho foi feito pro projeto e segue a mesma licença MIT.
+Distribuído sob a licença [MIT](./LICENSE): use, estude e adapte à vontade, mantendo o aviso de copyright. Os modelos de voz não vêm no repositório: o do Vosk e o da Kokoro são baixados à parte e seguem a licença Apache 2.0 dos autores deles. O banner do cabeçalho foi feito pro projeto e segue a mesma licença MIT.
 
 ---
 
