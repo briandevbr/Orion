@@ -777,6 +777,24 @@ cenario("sem o ddcutil: avisa, mostra o comando e ainda baixa o volume", [(1, "�
         depois=lambda ir: (conferir_estado("volume", "20"),
                            os.rename(os.path.join(FAKES, "ddcutil"), os.path.join(FAKES, "bin", "ddcutil"))))
 
+# =============================== MODO JOGO ===============================
+MINE = {"FAKE_FLATPAKS": "com.mojang.Minecraft"}
+for f in ("modo jogo", "vamos jogar"):
+    cenario(f"{f} -> sim: fecha VS Code e Chrome, abre o Minecraft", [(1, "íris " + f, .95), (3, "sim", 1)],
+            ["Salvou tudo? Confirma, Senhor?", "Modo jogo, Senhor. Fechei o VS Code e o Chrome.",
+             "Abrindo o Minecraft. Bom jogo, Senhor."], ambiente=MINE,
+            log_tem=["FAKE pkill -TERM -o -x code", "FAKE pkill -TERM -o -x chrome", "flatpak run com.mojang.Minecraft"])
+cenario("modo jogo -> não: não fecha nada", [(1, "íris modo jogo", .95), (3, "não", 1)],
+        ["Cancelado, Senhor. Nada foi fechado."], ambiente=MINE, log_nao_tem=["pkill", "flatpak run"])
+cenario("modo jogo (dry-run): não fecha nada", [(1, "íris modo jogo", .95), (3, "sim", 1)],
+        ["Simulação, Senhor. Eu fecharia o VS Code e o Chrome."], dry=True, ambiente=MINE,
+        saida=["pkill -TERM -o -x chrome  (NÃO executado)"], log_nao_tem=["pkill"])
+cenario("modo jogo com nada aberto", [(1, "íris modo jogo", .95), (3, "sim", 1)],
+        ["Não tinha nada aberto para fechar."], ambiente=dict(MINE, FAKE_PKILL="1"))
+cenario("abrir maine craft: só abre", [(1, "íris abrir maine craft", .95)], ["Abrindo o Minecraft, Senhor."],
+        ambiente=MINE, log_tem=["flatpak run com.mojang.Minecraft"], log_nao_tem=["pkill"])
+cenario("sem Minecraft instalado", [(1, "íris abrir maine craft", .95)], ["Senhor, não achei o Minecraft."])
+
 # =============================== GRAMÁTICA ===============================
 class ModeloFalso:  # conhece todas as palavras
     def vosk_model_find_word(self, palavra):

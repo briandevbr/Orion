@@ -35,6 +35,8 @@ Fale sempre "Iris" antes do comando:
                                      você fecha o terminal, ela fala quanto espaço liberou
   "Iris, modo noite"              -> brilho do monitor externo em 30% (ddcutil) e volume em 20%
                                      ("modo dia", "brilho cinquenta", "mais brilho", "menos brilho")
+  "Iris, modo jogo"               -> pergunta, e no "sim" fecha o VS Code e o Chrome e abre o Minecraft
+                                     ("vamos jogar"; "abrir maine craft" só abre o jogo)
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -54,6 +56,7 @@ Os arquivos:
   relogio.py   horas por extenso, despertador e tudo o que tem hora marcada
   sistema.py   desligar, telas e sites
   pc.py        como está o computador, print, faxina e brilho do monitor (modo noite)
+  rotina.py    modo jogo, modo cinema, "tô saindo" e "bom dia"
 
 Uso:
   python iris.py                         normal (microfone)
@@ -81,6 +84,7 @@ import estudo  # noqa: E402
 import musica  # noqa: E402
 import pc  # noqa: E402
 import relogio  # noqa: E402
+import rotina  # noqa: E402
 import sistema  # noqa: E402
 from ajustes import (ABAIXAR_MUSICA, BLOCO, CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA,  # noqa: E402
                      FATOR_ABAIXAR, LOG, MODELO, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
@@ -93,6 +97,8 @@ CONFIRMAR = {
     "desligar": ("Desligar o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado."),
     "reiniciar": ("Reiniciar o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado."),
     "suspender": ("Suspender o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado."),
+    "modo_jogo": ("Modo jogo: vou fechar o VS Code e o Chrome e abrir o Minecraft. Salvou tudo? Confirma, Senhor?",
+                  "Nada foi fechado."),
     "faxina": ("Faxina no sistema: caches, lixo e logs antigos. Vai pedir a sua senha no terminal. Confirma, Senhor?",
                "Nada foi apagado."),
 }
@@ -153,6 +159,8 @@ class Iris:
             "print": lambda arg: pc.tirar_print(),
             "faxina": lambda arg: pc.faxina(self.relogio, self.dry_run),
             "modo_noite": lambda arg: pc.modo_noite(self.dry_run),
+            "modo_jogo": lambda arg: rotina.modo_jogo(self.dry_run),
+            "minecraft": lambda arg: rotina.abrir_minecraft(),
             "modo_dia": lambda arg: pc.modo_dia(self.dry_run),
             "brilho": lambda arg: pc.brilho(arg, self.dry_run),
             "brilho_passo": lambda arg: pc.brilho_passo(arg, self.dry_run),

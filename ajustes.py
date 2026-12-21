@@ -48,6 +48,13 @@ VOZ_KOKORO_INGLES = "af_heart"  # voz da Kokoro pra ler em inglês
 PALAVRAS = os.path.join(PASTA, "palavras.json")  # a sua lista de palavras em inglês (pode editar)
 LIMITE_LEITURA = 1500     # máximo de letras lidas da área de transferência
 
+# ------------------------------- MODO JOGO -------------------------------
+MINECRAFT_CMD = None      # ex.: ["flatpak", "run", "com.mojang.Minecraft"]. None = detecta sozinho
+FECHAR_NO_MODO_JOGO = {   # nome falado -> nome do processo (o que o "pkill -x" procura)
+    "VS Code": "code",
+    "Chrome": "chrome",
+}
+
 # ------------------------------ MODO NOITE ------------------------------
 BRILHO_NOITE = 30         # % do brilho do monitor externo no "modo noite" (ddcutil)
 VOLUME_NOITE = 20         # % do volume no "modo noite"

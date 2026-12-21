@@ -105,6 +105,10 @@ _frases("telas", "só monitor", "só o monitor", arg="monitor")
 # ------------------------------- FILMES --------------------------------
 _frases("filmes", "abrir filmes", "abrir séries", "abrir cinema")
 
+# -------------------------------- LAZER --------------------------------
+_frases("modo_jogo", "modo jogo", "vamos jogar", "bora jogar", "hora de jogar")
+_frases("minecraft", "abrir maine craft", "abrir o maine craft", "jogar maine craft")
+
 # --------------------------------- PC ----------------------------------
 _frases("como_esta_pc", "como tá o pê cê", "como está o pê cê", "como tá o computador", "como está o computador",
         "status do computador", "status do pê cê", "saúde do computador", "temperatura do computador",
