@@ -564,6 +564,83 @@ def lista_valida():
 teste("palavra do dia: mesma no dia, outra, repete devagar, muda amanhã", palavra_do_dia)
 teste("palavras.json: lista válida", lambda ir: lista_valida())
 
+# ================================== PC ==================================
+RAIZ = os.environ["IRIS_RAIZ"]
+
+
+def raiz_falsa(arquivos):
+    import shutil
+    shutil.rmtree(RAIZ, ignore_errors=True)
+    for caminho, conteudo in arquivos.items():
+        os.makedirs(os.path.dirname(os.path.join(RAIZ, caminho)), exist_ok=True)
+        with open(os.path.join(RAIZ, caminho), "w") as f:
+            f.write(conteudo)
+
+
+PC_NORMAL = {
+    "proc/meminfo": "MemTotal:       12000000 kB\nMemFree:  1000 kB\nMemAvailable:    6500000 kB\n",
+    "proc/uptime": "12000.5 30000.1\n",
+    "proc/stat": "cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 1 2 3\n",
+    "sys/class/hwmon/hwmon0/name": "acpitz\n", "sys/class/hwmon/hwmon0/temp1_input": "30000\n",
+    "sys/class/hwmon/hwmon3/name": "coretemp\n", "sys/class/hwmon/hwmon3/temp1_input": "48000\n",
+}
+
+
+USO_CPU_DE_VERDADE = I.pc.uso_cpu
+
+
+def _assert(condicao, mensagem):
+    assert condicao, mensagem
+
+
+def com_cpu(porcento):
+    return lambda: (raiz_falsa(PC_NORMAL), setattr(I.pc, "uso_cpu", lambda: porcento))
+
+
+def sem_cpu_falsa(ir):
+    I.pc.uso_cpu = USO_CPU_DE_VERDADE
+
+
+for f in ("como tá o pê cê", "como está o computador", "temperatura do pê cê"):
+    cenario(f, [(1, "íris " + f, .95)],
+            ["Tudo tranquilo, Senhor. Processador em 12 por cento, a 48 graus. Memória: 5,2 de 11 gigas em uso.",
+             "gigas livres no disco.", "Ligado há três horas e vinte minutos."], antes=com_cpu(12), depois=sem_cpu_falsa)
+cenario("PC puxado: veredito de atenção primeiro", [(1, "íris como tá o pê cê", .95)],
+        ["Atenção, Senhor: o processador está puxado e a temperatura está alta."],
+        antes=lambda: (com_cpu(97)(), arquivo("raiz/sys/class/hwmon/hwmon3/temp1_input", "91000")),
+        depois=sem_cpu_falsa)
+
+
+def cpu_em_dois_instantes():
+    """O uso_cpu lê o /proc/stat, espera e lê de novo: 300 de 400 'ticks' ocupados = 75%."""
+    raiz_falsa(PC_NORMAL)
+
+    class TempoFalso:
+        @staticmethod
+        def sleep(_):
+            arquivo("raiz/proc/stat", "cpu  250 0 250 900 0 0 0 0 0 0\n")
+    tempo = I.pc.time
+    I.pc.time = TempoFalso
+    try:
+        _igual(I.pc.uso_cpu(), 75)
+    finally:
+        I.pc.time = tempo
+
+
+teste("uso do processador pelo /proc/stat", lambda ir: cpu_em_dois_instantes())
+teste("sem sensores: fala só o que conseguiu ler", lambda ir: (
+    raiz_falsa({"proc/meminfo": PC_NORMAL["proc/meminfo"]}), I.pc.como_esta(),
+    _assert(FALAS[-1].startswith("Tudo tranquilo, Senhor. Memória: 5,2 de 11 gigas"), FALAS[-1])))
+teste("bateria acabando e sensor thermal_zone", lambda ir: (
+    raiz_falsa({"sys/class/power_supply/BAT0/capacity": "15", "sys/class/power_supply/BAT0/status": "Discharging",
+                "sys/class/thermal/thermal_zone0/type": "x86_pkg_temp", "sys/class/thermal/thermal_zone0/temp": "52000"}),
+    I.pc.como_esta(), _assert("a bateria está acabando" in FALAS[-1]
+                              and "Processador a 52 graus." in FALAS[-1] and "Bateria em 15 por cento." in FALAS[-1],
+                              FALAS[-1])))
+teste("ligado há (dias, horas e minutos)", lambda ir: (
+    raiz_falsa({"proc/uptime": "90060 1"}), _igual(I.pc.ligado_ha(), "um dia, uma hora e um minuto")))
+
+
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
     cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])

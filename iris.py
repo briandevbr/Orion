@@ -26,6 +26,7 @@ Fale sempre "Iris" antes do comando:
                                      "lê isso" em português)
   "Iris, palavra do dia"          -> uma palavra em inglês da sua lista (palavras.json), com exemplo
                                      ("outra palavra", "repete a palavra")
+  "Iris, como tá o pê cê"         -> processador, temperatura, memória, disco e há quanto tempo está ligado
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -44,6 +45,7 @@ Os arquivos:
   estudo.py    modo estudo, pomodoro, projetos, git, leitura em inglês e palavra do dia
   relogio.py   horas por extenso, despertador e tudo o que tem hora marcada
   sistema.py   desligar, telas e sites
+  pc.py        como está o computador
 
 Uso:
   python iris.py                         normal (microfone)
@@ -69,6 +71,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # os outros arqu
 
 import estudo  # noqa: E402
 import musica  # noqa: E402
+import pc  # noqa: E402
 import relogio  # noqa: E402
 import sistema  # noqa: E402
 from ajustes import (ABAIXAR_MUSICA, BLOCO, CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA,  # noqa: E402
@@ -131,6 +134,7 @@ class Iris:
             "telas": lambda arg: sistema.mudar_telas(arg, self.dry_run),
             "filmes": lambda arg: sistema.abrir_filmes(),
             "desligar": lambda arg: sistema.desligar(self.dry_run),
+            "como_esta_pc": lambda arg: pc.como_esta(),
             "despertador": lambda arg: self.marcar_despertador(*arg),
             "cancelar_despertador": lambda arg: self.cancelar_despertador(),
             "qual_despertador": lambda arg: self.qual_despertador(),

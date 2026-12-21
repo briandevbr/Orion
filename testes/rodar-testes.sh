@@ -16,7 +16,7 @@ mkdir -p "$FAKES/bin" "$FAKES/home"
 cp "$AQUI"/falsos/bin/* "$FAKES/bin/"
 chmod +x "$FAKES"/bin/*
 export IRIS_FAKES="$FAKES" XDG_RUNTIME_DIR="$FAKES" HOME="$FAKES/home" \
-       IRIS_DOTFILES="$AQUI/falsos/dotfiles" IRIS_ESTADO="$FAKES/estado.json" PATH="$FAKES/bin:/usr/bin:/bin"
+       IRIS_DOTFILES="$AQUI/falsos/dotfiles" IRIS_ESTADO="$FAKES/estado.json" IRIS_RAIZ="$FAKES/raiz" PATH="$FAKES/bin:/usr/bin:/bin"
 "$PY" -I "$AQUI/testar-iris.py"
 resultado=$?
 rm -rf "$FAKES"

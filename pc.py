@@ -1,0 +1,152 @@
+"""
+PC: como está o computador (processador, memória, temperatura, disco).
+Só LÊ o /proc e o /sys do Linux: nada é mudado.
+"""
+
+import glob
+import os
+import shutil
+import time
+
+from voz import falar
+
+RAIZ = os.environ.get("IRIS_RAIZ", "/")  # nos testes: um /proc e um /sys falsos
+
+
+def _ler(caminho):
+    try:
+        with open(os.path.join(RAIZ, caminho.lstrip("/")), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _pastas(padrao):
+    """Pastas que batem com o padrão (ex.: 'sys/class/hwmon/hwmon*'), relativas à RAIZ."""
+    return sorted(os.path.relpath(p, RAIZ) for p in glob.glob(os.path.join(RAIZ, padrao)))
+
+
+def _numero(valor):
+    """5.0 -> '5'; 5.24 -> '5,2' (do jeito que se fala)."""
+    texto = f"{valor:.1f}".replace(".", ",")
+    return texto[:-2] if texto.endswith(",0") else texto
+
+
+# ------------------------------- LEITURAS -------------------------------
+def _amostra_cpu():
+    campos = _ler("/proc/stat").split("\n", 1)[0].split()
+    if not campos or campos[0] != "cpu" or len(campos) < 6:
+        return None
+    nums = [int(x) for x in campos[1:9]]  # user nice system idle iowait irq softirq steal
+    return sum(nums), nums[3] + nums[4]
+
+
+def uso_cpu(intervalo=0.5):
+    """% do processador em uso (média de meio segundo). None se não deu pra ler."""
+    a = _amostra_cpu()
+    time.sleep(intervalo)
+    b = _amostra_cpu()
+    if not a or not b or b[0] <= a[0]:
+        return None
+    return round(100 * (1 - (b[1] - a[1]) / (b[0] - a[0])))
+
+
+def memoria():
+    """(usado_gb, total_gb, %) ou None."""
+    info = {}
+    for linha in _ler("/proc/meminfo").splitlines():
+        nome, _, resto = linha.partition(":")
+        if resto.split():
+            info[nome] = int(resto.split()[0])  # kB
+    if "MemTotal" not in info or "MemAvailable" not in info:
+        return None
+    total, livre = info["MemTotal"], info["MemAvailable"]
+    return (total - livre) / 1024 ** 2, total / 1024 ** 2, round(100 * (total - livre) / total)
+
+
+def temperatura():
+    """Temperatura do processador em °C, ou None. Prefere o sensor do pacote (coretemp/k10temp)."""
+    sensores = {}
+    for pasta in _pastas("sys/class/hwmon/hwmon*"):
+        nome = _ler(os.path.join(pasta, "name")).strip()
+        valor = _ler(os.path.join(pasta, "temp1_input")).strip()
+        if valor.isdigit():
+            sensores.setdefault(nome, int(valor) / 1000)
+    for pasta in _pastas("sys/class/thermal/thermal_zone*"):
+        nome = _ler(os.path.join(pasta, "type")).strip()
+        valor = _ler(os.path.join(pasta, "temp")).strip()
+        if valor.isdigit():
+            sensores.setdefault(nome, int(valor) / 1000)
+    for nome in ("coretemp", "k10temp", "zenpower", "x86_pkg_temp", "cpu_thermal", "acpitz"):
+        if nome in sensores and sensores[nome] > 0:
+            return round(sensores[nome])
+    return None
+
+
+def disco_livre():
+    """GB livres na partição da sua pasta pessoal."""
+    try:
+        return shutil.disk_usage(os.path.expanduser("~")).free / 1024 ** 3
+    except OSError:
+        return None
+
+
+def ligado_ha():
+    """'três horas e vinte minutos' desde que o PC ligou."""
+    from relogio import extenso
+    try:
+        segundos = int(float(_ler("/proc/uptime").split()[0]))
+    except (IndexError, ValueError):
+        return None
+    dias, resto = divmod(segundos, 86400)
+    horas, minutos = resto // 3600, resto % 3600 // 60
+    partes = []
+    for n, um, varios in ((dias, "dia", "dias"), (horas, "hora", "horas"), (minutos, "minuto", "minutos")):
+        if n:
+            feminino = um == "hora"
+            partes.append(f"{extenso(n, feminino) if n <= 100 else n} {um if n == 1 else varios}")
+    if not partes:
+        return "menos de um minuto"
+    return " e ".join([", ".join(partes[:-1]), partes[-1]]) if len(partes) > 1 else partes[0]
+
+
+def bateria():
+    """(%, carregando) do notebook, ou None (sem bateria)."""
+    for pasta in _pastas("sys/class/power_supply/BAT*"):
+        valor = _ler(os.path.join(pasta, "capacity")).strip()
+        if valor.isdigit():
+            return int(valor), _ler(os.path.join(pasta, "status")).strip() in ("Charging", "Full")
+    return None
+
+
+# ------------------------------- A FALA -------------------------------
+def como_esta():
+    """'Como tá o PC?': veredito primeiro, depois os números."""
+    cpu, mem, temp, livre, ligado, bat = uso_cpu(), memoria(), temperatura(), disco_livre(), ligado_ha(), bateria()
+    print(f"🖥 CPU {cpu}% | RAM {mem and f'{mem[0]:.1f}/{mem[1]:.1f} GB ({mem[2]}%)'} | {temp} °C | "
+          f"disco livre {livre and f'{livre:.0f} GB'} | ligado há {ligado} | bateria {bat}")
+    alertas = []
+    if cpu is not None and cpu >= 85:
+        alertas.append("o processador está puxado")
+    if mem and mem[2] >= 85:
+        alertas.append("a memória está quase cheia")
+    if temp is not None and temp >= 85:
+        alertas.append("a temperatura está alta")
+    if livre is not None and livre < 10:
+        alertas.append("o disco está quase cheio")
+    if bat and bat[0] <= 20 and not bat[1]:
+        alertas.append("a bateria está acabando")
+    frases = [f"Atenção, Senhor: {' e '.join(alertas)}." if alertas else "Tudo tranquilo, Senhor."]
+    if cpu is not None:
+        frases.append(f"Processador em {cpu} por cento" + (f", a {temp} graus." if temp is not None else "."))
+    elif temp is not None:
+        frases.append(f"Processador a {temp} graus.")
+    if mem:
+        frases.append(f"Memória: {_numero(mem[0])} de {_numero(round(mem[1]))} gigas em uso.")
+    if livre is not None:
+        frases.append(f"{_numero(round(livre))} gigas livres no disco.")
+    if bat:
+        frases.append(f"Bateria em {bat[0]} por cento{', carregando' if bat[1] and bat[0] < 100 else ''}.")
+    if ligado:
+        frases.append(f"Ligado há {ligado}.")
+    falar(" ".join(frases))

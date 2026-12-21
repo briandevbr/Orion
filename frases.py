@@ -106,6 +106,9 @@ _frases("telas", "só monitor", "só o monitor", arg="monitor")
 _frases("filmes", "abrir filmes", "abrir séries", "abrir cinema")
 
 # --------------------------------- PC ----------------------------------
+_frases("como_esta_pc", "como tá o pê cê", "como está o pê cê", "como tá o computador", "como está o computador",
+        "status do computador", "status do pê cê", "saúde do computador", "temperatura do computador",
+        "temperatura do pê cê", "tudo bem com o computador")
 _frases("desligar", "desligar o computador", "desligar computador")
 
 
