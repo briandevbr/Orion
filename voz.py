@@ -1,5 +1,5 @@
 """
-Voz da Iris: a Kokoro (neural, feminina) fala e o paplay toca.
+Voz do Orion: a Kokoro (neural, feminina) fala e o paplay toca.
 Sem a Kokoro, usa o espeak-ng; sem ele, o spd-say. Sem nada, só mostra no terminal e apita.
 """
 
@@ -19,7 +19,7 @@ def _tocador():
 
 
 def _arquivo(nome):
-    """Arquivo temporário da Iris, na pasta da sessão (some quando você sai)."""
+    """Arquivo temporário do Orion, na pasta da sessão (some quando você sai)."""
     return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", nome)
 
 
@@ -118,7 +118,7 @@ def _falar_espeak(texto, caminho, tocador, vozes, velocidade):
     return False
 
 
-# ------------------- o que a Iris falou (pro "repete") -------------------
+# ------------------- o que o Orion falou (pro "repete") -------------------
 _resposta = []  # [(língua, texto)] da resposta que está sendo falada agora
 _anterior = []  # a resposta anterior completa
 

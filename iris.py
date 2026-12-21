@@ -1,54 +1,54 @@
 #!/usr/bin/env python3
 """
-Iris — assistente de voz LOCAL.
+Orion — assistente de voz LOCAL (o projeto se chama Iris: era o nome antigo).
 
-Fale sempre "Iris" antes do comando:
-  "Iris, tocar <nome>"            -> toca a playlist <nome> do playlists.json
-  "Iris, pausar" / "Iris, continuar"
-  "Iris, que música é essa?"      -> fala o nome da música e do artista
-  "Iris, próxima" / "Iris, voltar"
-  "Iris, volume trinta"           -> 30% ("aumentar o volume", "diminuir o volume", "mudo", "voltar o som")
-  "Iris, me acorda às seis"       -> despertador com playlist ("às sete e meia da manhã", "soneca",
+Fale sempre "Orion" antes do comando:
+  "Orion, tocar <nome>"           -> toca a playlist <nome> do playlists.json
+  "Orion, pausar" / "Orion, continuar"
+  "Orion, que música é essa?"     -> fala o nome da música e do artista
+  "Orion, próxima" / "Orion, voltar"
+  "Orion, volume trinta"          -> 30% ("aumentar o volume", "diminuir o volume", "mudo", "voltar o som")
+  "Orion, me acorda às seis"      -> despertador com playlist ("às sete e meia da manhã", "soneca",
                                      "cancelar despertador", "quando é o despertador")
-  "Iris, desligar o computador"   -> pergunta "Confirma?" e espera "sim" ou "não" (10 s).
+  "Orion, desligar o computador"  -> pergunta "Confirma?" e espera "sim" ou "não" (10 s).
                                      No "sim", abre a barra DESLIGANDO do Super+End (dotfiles)
-  "Iris, reiniciar"               -> igual: pergunta, e no "sim" abre a mesma barra com systemctl reboot
-  "Iris, bloquear"                -> tranca a tela na hora
-  "Iris, suspender"               -> pergunta, e no "sim" pausa a música e suspende
-  "Iris, espelhar tela"           -> telas, pelo mesmo script do Super+P (dotfiles).
-  "Iris, estender tela"              Também vale "espelhar as telas" e "estender as telas"
-  "Iris, só notebook"
-  "Iris, só monitor"
-  "Iris, abrir filmes"            -> abre o Gocine no navegador ("abrir séries" e "abrir cinema" também)
-  "Iris, modo estudo"             -> VS Code + freeCodeCamp + lo-fi ("hora de estudar", "vamos estudar")
-  "Iris, pomodoro"                -> 25 min de foco e 5 de pausa, falando cada troca ("quanto falta",
+  "Orion, reiniciar"              -> igual: pergunta, e no "sim" abre a mesma barra com systemctl reboot
+  "Orion, bloquear"               -> tranca a tela na hora
+  "Orion, suspender"              -> pergunta, e no "sim" pausa a música e suspende
+  "Orion, espelhar tela"          -> telas, pelo mesmo script do Super+P (dotfiles).
+  "Orion, estender tela"             Também vale "espelhar as telas" e "estender as telas"
+  "Orion, só notebook"
+  "Orion, só monitor"
+  "Orion, abrir filmes"           -> abre o Gocine no navegador ("abrir séries" e "abrir cinema" também)
+  "Orion, modo estudo"            -> VS Code + freeCodeCamp + lo-fi ("hora de estudar", "vamos estudar")
+  "Orion, pomodoro"               -> 25 min de foco e 5 de pausa, falando cada troca ("quanto falta",
                                      "parar pomodoro")
-  "Iris, abrir organize me"       -> VS Code na pasta + servidor local + navegador (PROJETOS no ajustes.py)
-  "Iris, status dos projetos"     -> arquivos mudados e commits pra enviar (só LÊ o git, nunca muda nada)
-  "Iris, lê em inglês"            -> lê o texto copiado (Ctrl+C) com voz em inglês ("lê em inglês devagar",
+  "Orion, abrir organize me"      -> VS Code na pasta + servidor local + navegador (PROJETOS no ajustes.py)
+  "Orion, status dos projetos"    -> arquivos mudados e commits pra enviar (só LÊ o git, nunca muda nada)
+  "Orion, lê em inglês"           -> lê o texto copiado (Ctrl+C) com voz em inglês ("lê em inglês devagar",
                                      "lê o texto" em português)
-  "Iris, palavra do dia"          -> uma palavra em inglês da sua lista (palavras.json), com exemplo
+  "Orion, palavra do dia"         -> uma palavra em inglês da sua lista (palavras.json), com exemplo
                                      ("outra palavra", "repete a palavra")
-  "Iris, como tá o pê cê"         -> processador, temperatura, memória, disco e há quanto tempo está ligado
-  "Iris, print"                   -> print da tela inteira na pasta Imagens ("tira um print", "captura de tela")
-  "Iris, faxina"                  -> pergunta, e no "sim" roda o clean do dotfiles num terminal; quando
-                                     você fecha o terminal, ela fala quanto espaço liberou
-  "Iris, modo noite"              -> brilho do monitor externo em 30% (ddcutil) e volume em 20%
+  "Orion, como tá o pê cê"        -> processador, temperatura, memória, disco e há quanto tempo está ligado
+  "Orion, print"                  -> print da tela inteira na pasta Imagens ("tira um print", "captura de tela")
+  "Orion, faxina"                 -> pergunta, e no "sim" roda o clean do dotfiles num terminal; quando
+                                     você fecha o terminal, ele fala quanto espaço liberou
+  "Orion, modo noite"             -> brilho do monitor externo em 30% (ddcutil) e volume em 20%
                                      ("modo dia", "brilho cinquenta", "mais brilho", "menos brilho")
-  "Iris, modo jogo"               -> pergunta, e no "sim" fecha o VS Code e o Chrome e abre o Minecraft
+  "Orion, modo jogo"              -> pergunta, e no "sim" fecha o VS Code e o Chrome e abre o Minecraft
                                      ("vamos jogar"; "abrir maine craft" só abre o jogo)
-  "Iris, modo cinema"             -> pausa a música, deixa só o monitor e abre o Gocine ("hora do filme")
-  "Iris, tô saindo"               -> pausa a música e tranca a tela ("fui", "tchau"). "Iris, voltei" diz
+  "Orion, modo cinema"            -> pausa a música, deixa só o monitor e abre o Gocine ("hora do filme")
+  "Orion, tô saindo"              -> pausa a música e tranca a tela ("fui", "tchau"). "Orion, voltei" diz
                                      quanto tempo você ficou fora e solta a música de novo
-  "Iris, bom dia"                 -> hora, data, clima (wttr.in) e a sua agenda (agenda.json). "Boa noite",
+  "Orion, bom dia"                -> hora, data, clima (wttr.in) e a sua agenda (agenda.json). "Boa noite",
                                      de noite: o resumo de amanhã e o despertador. Também: "que horas são",
                                      "que dia é hoje", "previsão do tempo", "vai chover", "agenda"
-  "Iris, ajuda"                   -> o que ela sabe fazer (e a lista completa no terminal)
-  "Iris, repete"                  -> repete a última resposta inteira ("o que você disse")
-  "Iris, obrigado", "tudo bem", "quem é você", "esquece"
+  "Orion, ajuda"                  -> o que ele sabe fazer (e a lista completa no terminal)
+  "Orion, repete"                 -> repete a última resposta inteira ("o que você disse")
+  "Orion, obrigado", "tudo bem", "quem é você", "esquece"
 A lista completa de frases fica no frases.py.
 
-A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
+O Orion fala tudo o que vai fazer (a voz é a VOZ_KOKORO do ajustes.py). Quando ouve "Orion", ele abaixa a música
 (e vídeos) e devolve o volume no fim da conversa (ABAIXAR_MUSICA no ajustes.py).
 
 Segurança: o texto reconhecido NUNCA vira comando de shell. Ele só escolhe
@@ -58,7 +58,7 @@ Tudo roda no PC: o áudio não sai daqui.
 Os arquivos:
   iris.py      o ouvido e o cérebro: microfone -> Vosk -> frase -> ação
   ajustes.py   tudo o que dá pra mudar (confiança, voz, sites...)
-  frases.py    a lista fixa de frases que ela entende
+  frases.py    a lista fixa de frases que ele entende
   voz.py       a voz (Kokoro, espeak-ng), em português e em inglês
   musica.py    o Spotify e o volume
   estudo.py    modo estudo, pomodoro, projetos, git, leitura em inglês e palavra do dia
@@ -88,7 +88,7 @@ import time
 import wave
 from datetime import datetime, timedelta
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # os outros arquivos da Iris moram aqui
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # os outros arquivos do Orion moram aqui
 
 import conversa  # noqa: E402
 import estudo  # noqa: E402
@@ -100,7 +100,7 @@ import sistema  # noqa: E402
 import voz  # noqa: E402
 from ajustes import (ABAIXAR_MUSICA, BLOCO, CONFIANCA_COM_COMANDO, CONFIANCA_DO_COMANDO,  # noqa: E402
                      CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA, ESPERA_CONTINUAR, FATOR_ABAIXAR,
-                     JANELA_IRIS_FRACO, LOG, MICROFONE_LIMPO, MODELO, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
+                     JANELA_NOME_FRACO, LOG, MICROFONE_LIMPO, MODELO, NOME, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
                      VOLUME_DESPERTADOR)
 from frases import (COMANDOS, WAKE, gramatica_confirmacao, interpretar, montar_gramatica, normalizar,  # noqa: E402
                     resposta)
@@ -130,22 +130,22 @@ def ler_resultado(js):
 
 # ----------------------------- CÉREBRO (estados) -----------------------------
 class Iris:
-    """parado -> (ouviu 'Iris') -> esperando -> executa | ação perigosa -> confirmando -> sim/não/tempo."""
+    """parado -> (ouviu 'Orion') -> esperando -> executa | ação perigosa -> confirmando -> sim/não/tempo."""
 
     def __init__(self, playlists, dry_run=False, so_ouvir=False, limpar_audio=lambda: None, agora=time.time):
         self.playlists = playlists
         self.dry_run = dry_run
         self.so_ouvir = so_ouvir
-        self.limpar_audio = limpar_audio  # joga fora o áudio gravado enquanto a Iris falava
+        self.limpar_audio = limpar_audio  # joga fora o áudio gravado enquanto o Orion falava
         self.estado = "parado"
         self.pendente = None              # (ação, argumento) esperando o "sim"
         self.prazo = 0.0
-        self.avisar_em = None             # quando falar "Pode falar" depois de um "Iris" sozinho
-        self.continuou = False            # você continuou falando depois do "Iris": ela não interrompe
-        self.talvez_ate = None            # ouviu um "Iris" fraco sozinho: um comando claro até aqui vale
+        self.avisar_em = None             # quando falar "Pode falar" depois de um "Orion" sozinho
+        self.continuou = False            # você continuou falando depois do "Orion": ele não interrompe
+        self.talvez_ate = None            # ouviu um "Orion" fraco sozinho: um comando claro até aqui vale
         self.t = 0.0                      # tempo de áudio já ouvido (s)
         self.falas = self.ativacoes = 0
-        self.abaixados = []               # sons abaixados enquanto ela ouve (ver ABAIXAR_MUSICA)
+        self.abaixados = []               # sons abaixados enquanto ele ouve (ver ABAIXAR_MUSICA)
         self.abaixou_em = 0.0
         self.relogio = relogio.Relogio(agora)  # despertador, pomodoro e avisos (hora de verdade)
         self.despertou_em = None          # quando o despertador tocou (pra soneca)
@@ -220,7 +220,7 @@ class Iris:
         self.limpar_audio()
 
     def _ativa(self, itens):
-        """'Iris' precisa ser a PRIMEIRA palavra e ter confiança suficiente. Um 'Iris' mais fraco
+        """'Orion' precisa ser a PRIMEIRA palavra e ter confiança suficiente. Um 'Orion' mais fraco
         (CONFIANCA_COM_COMANDO) também vale se o resto for um comando completo da lista, bem ouvido."""
         if not itens or itens[0][0] != WAKE:
             return False
@@ -233,13 +233,13 @@ class Iris:
         return (bool(itens) and min(c for _, c in itens) >= CONFIANCA_DO_COMANDO
                 and interpretar([p for p, _ in itens], self.playlists) is not None)
 
-    def _depois_de_iris_fraco(self, itens):
-        """'Iris' [pausa] 'pausar', com o 'Iris' fraco: o comando claro que vem logo depois vale.
-        Ao mesmo tempo, guarda se ESTA fala é um 'Iris' fraco sozinho (pra próxima)."""
+    def _depois_de_nome_fraco(self, itens):
+        """'Orion' [pausa] 'pausar', com o 'Orion' fraco: o comando claro que vem logo depois vale.
+        Ao mesmo tempo, guarda se ESTA fala é um 'Orion' fraco sozinho (pra próxima)."""
         vale = (self.talvez_ate is not None and self.t <= self.talvez_ate and itens[0][0] != WAKE
                 and self._comando_claro(itens))
         fraco = len(itens) == 1 and itens[0][0] == WAKE and CONFIANCA_COM_COMANDO <= itens[0][1] < CONFIANCA_MINIMA
-        self.talvez_ate = self.t + JANELA_IRIS_FRACO if fraco else None
+        self.talvez_ate = self.t + JANELA_NOME_FRACO if fraco else None
         return vale
 
     def ouviu(self, itens):
@@ -248,7 +248,7 @@ class Iris:
             return
         if self.so_ouvir:
             self.falas += 1
-            ativa = self._depois_de_iris_fraco(itens) or self._ativa(itens)
+            ativa = self._depois_de_nome_fraco(itens) or self._ativa(itens)
             self.ativacoes += ativa
             confs = " ".join(f"{p}({c:.2f})" for p, c in itens)
             print(f"[{self.t:7.1f}s] {confs:<45} {'→ ATIVARIA' if ativa else '  -'}   "
@@ -257,7 +257,7 @@ class Iris:
 
         if self.estado == "confirmando":
             resto = palavras[1:] if palavras[0] == WAKE else palavras
-            if not resto:  # só "Iris" de novo: continua esperando o sim/não
+            if not resto:  # só "Orion" de novo: continua esperando o sim/não
                 return
             self.estado = "parado"
             acao, arg = self.pendente
@@ -277,16 +277,16 @@ class Iris:
                 self.executar(resto)
             return
 
-        # estado "parado": sem "Iris" no começo, ignora em silêncio
-        if self._depois_de_iris_fraco(itens):
-            print(f"👂 'Iris' fraco e, logo depois, um comando claro: {' '.join(palavras)}")
+        # estado "parado": sem "Orion" no começo, ignora em silêncio
+        if self._depois_de_nome_fraco(itens):
+            print(f"👂 '{NOME}' fraco e, logo depois, um comando claro: {' '.join(palavras)}")
             self.executar(palavras)
             return
         if not self._ativa(itens):
             return
         resto = palavras[1:]
         if not resto:
-            print("👂 ouvi 'Iris', pode falar...")
+            print(f"👂 ouvi '{NOME}', pode falar...")
             self.estado = "esperando"
             self.continuou = False
             self.avisar_em = self.t + ESPERA_CONTINUAR  # o "Pode falar" só sai se você não continuar falando
@@ -295,7 +295,7 @@ class Iris:
         self.executar(resto)
 
     def executar(self, palavras):
-        voz.nova_resposta()  # o que ela falou antes vira a "resposta anterior" (pro "repete")
+        voz.nova_resposta()  # o que ele falou antes vira a "resposta anterior" (pro "repete")
         intencao = interpretar(palavras, self.playlists)
         if intencao is None:
             print(f"❓ não entendi: '{' '.join(palavras)}' (nada executado)")
@@ -318,12 +318,12 @@ class Iris:
     def passou_tempo(self):
         if self.estado == "esperando" and self.avisar_em is not None and self.t >= self.avisar_em:
             self.avisar_em = None
-            if not self.continuou:  # silêncio depois do "Iris": aí sim ela pede o comando
+            if not self.continuou:  # silêncio depois do "Orion": aí sim ele pede o comando
                 self._falar("Pode falar, Senhor.", lembrar_fala=False)
                 self.prazo = self.t + ESPERA_COMANDO
         if self.estado == "esperando" and self.t > self.prazo:
             self.estado = "parado"
-            print("⌛ nenhum comando depois do 'Iris'")
+            print(f"⌛ nenhum comando depois do '{NOME}'")
             self._falar("Não ouvi o comando, Senhor.", lembrar_fala=False)
             self.som_de_volta(fim_da_conversa=True)
         elif self.estado == "confirmando" and self.t > self.prazo:
@@ -335,7 +335,7 @@ class Iris:
     # ------------------------------- RELÓGIO -------------------------------
     def relogio_bate(self):
         """Chamado o tempo todo pelo rodar(): roda o que tem hora marcada e fala os avisos.
-        Espera a Iris ficar parada, pra não atropelar uma conversa."""
+        Espera o Orion ficar parado, pra não atropelar uma conversa."""
         if self.so_ouvir or self.estado != "parado":
             return
         aconteceu = False
@@ -349,7 +349,7 @@ class Iris:
             self.limpar_audio()
 
     def carregar_estado(self):
-        """Na largada: traz de volta o despertador marcado antes de a Iris fechar."""
+        """Na largada: traz de volta o despertador marcado antes de o Orion fechar."""
         quando = self.relogio.ler_estado().get("despertador")
         if not isinstance(quando, (int, float)):
             return
@@ -363,7 +363,7 @@ class Iris:
     # ------------------------------ BOM DIA ------------------------------
     def resumo(self, periodo):
         """'Bom dia': saudação, hora, data, clima e agenda. 'Boa noite' (de noite): o resumo de AMANHÃ,
-        com o despertador. Cada parte é uma fala, pra ela começar a falar logo."""
+        com o despertador. Cada parte é uma fala, pra ele começar a falar logo."""
         agora = self.relogio.agora_dt()
         de_noite = agora.hour >= 18 or agora.hour < 4
         amanha = periodo == "noite" and de_noite
@@ -450,10 +450,10 @@ class Iris:
         self.relogio.gravar_estado(despertador=alvo.timestamp())
         falar(f"Tudo bem, Senhor. Toco de novo em {relogio.extenso(minutos)} minutos.")
 
-    # ---------- abaixar a música assim que ouve "Iris" (antes mesmo de você terminar a frase) ----------
+    # ---------- abaixar a música assim que ouve "Orion" (antes mesmo de você terminar a frase) ----------
     def parcial(self, js):
-        """Resultado parcial do Vosk. Se começa com 'Iris', abaixa o que está tocando.
-        Depois de um 'Iris' sozinho, qualquer fala nova quer dizer que você continuou: ela não interrompe."""
+        """Resultado parcial do Vosk. Se começa com 'Orion', abaixa o que está tocando.
+        Depois de um 'Orion' sozinho, qualquer fala nova quer dizer que você continuou: ele não interrompe."""
         try:
             texto = normalizar(json.loads(js).get("partial", ""))
         except ValueError:
@@ -467,7 +467,7 @@ class Iris:
             self.abaixou_em = self.t
 
     def som_de_volta(self, fim_da_conversa=False):
-        """Devolve o volume quando a conversa acaba, ou depois de 10 s se o 'Iris' foi alarme falso."""
+        """Devolve o volume quando a conversa acaba, ou depois de 10 s se o 'Orion' foi alarme falso."""
         if self.abaixados and self.estado == "parado" and (fim_da_conversa or self.t - self.abaixou_em > 10):
             musica.devolver(self.abaixados)
             self.abaixados = []
@@ -498,9 +498,9 @@ class Microfone:
             sys.exit("✗ Não achei 'parec' nem 'arecord' pra ler o microfone.")
 
     def comando(self):
-        """Confere o filtro a cada abertura: no login, ele pode subir depois da Iris."""
+        """Confere o filtro a cada abertura: no login, ele pode subir depois do Orion."""
         if self.cmd[0] == "parec" and MICROFONE_LIMPO and microfone_limpo_existe():
-            print("🎤 usando o Microfone limpo (Iris): sem ruído e sem eco")
+            print(f"🎤 usando o Microfone limpo ({MICROFONE_LIMPO}): sem ruído e sem eco")
             return self.cmd + [f"--device={MICROFONE_LIMPO}"]
         return self.cmd
 
@@ -561,7 +561,7 @@ class Arquivo:
 
 # ----------------------------------- MAIN -----------------------------------
 def rodar(fonte, rec_comandos, iris, rec_confirma=None):
-    """rec_confirma (opcional): o reconhecedor só de sim/não, usado enquanto ela espera a confirmação."""
+    """rec_confirma (opcional): o reconhecedor só de sim/não, usado enquanto ele espera a confirmação."""
     rec = rec_comandos
     for dados in fonte:
         iris.t += len(dados) / 2 / TAXA
@@ -584,7 +584,7 @@ def rodar(fonte, rec_comandos, iris, rec_confirma=None):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Iris — assistente de voz local")
+    ap = argparse.ArgumentParser(description=f"{NOME} — assistente de voz local")
     ap.add_argument("--dry-run", action="store_true",
                     help="simula o desligar e as telas (a barra aparece, mas não desliga)")
     ap.add_argument("--ouvir", action="store_true", help="diagnóstico: mostra o que ouviu e se ativaria; não executa nada")
@@ -598,7 +598,7 @@ def main():
         try:
             fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            sys.exit("✗ A Iris já está rodando.")
+            sys.exit(f"✗ O {NOME} já está rodando.")
 
     try:
         from vosk import KaldiRecognizer, Model, SetLogLevel
@@ -631,12 +631,12 @@ def main():
     if not args.ouvir:
         iris.carregar_estado()
     modo = "DIAGNÓSTICO (não executa nada)" if args.ouvir else ("dry-run" if args.dry_run else "normal")
-    print(f"🟢 Iris pronta ({time.strftime('%d/%m %H:%M')}) | modo: {modo} | playlists: {', '.join(playlists) or 'nenhuma'}")
-    falar("Iris pronta, Senhor.")
+    print(f"🟢 {NOME} pronto ({time.strftime('%d/%m %H:%M')}) | modo: {modo} | playlists: {', '.join(playlists) or 'nenhuma'}")
+    falar(f"{NOME} pronto, Senhor.")
     try:
         rodar(fonte, rec, iris, rec_confirma)
     except KeyboardInterrupt:
-        print("\n👋 Iris desligada.")
+        print(f"\n👋 {NOME} desligado.")
     finally:
         musica.devolver(iris.abaixados)  # nunca deixa a música abaixada
 

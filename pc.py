@@ -204,7 +204,7 @@ def tamanho_falado(n_bytes):
 
 def faxina(relogio, dry_run):
     """Roda o 'clean' do dotfiles num terminal (lá ele pede a senha do sudo). Quando você fecha o
-    terminal, a Iris mede o disco de novo e fala quanto liberou. No --dry-run roda o 'clean -n'."""
+    terminal, o Orion mede o disco de novo e fala quanto liberou. No --dry-run roda o 'clean -n'."""
     global _faxina
     if _faxina and _faxina.is_alive():
         falar("Senhor, a faxina já está aberta no terminal.")

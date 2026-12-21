@@ -1,9 +1,9 @@
 """
-Relógio da Iris: horas por extenso, despertador e tudo o que tem hora marcada.
+Relógio do Orion: horas por extenso, despertador e tudo o que tem hora marcada.
 
 O rodar() do iris.py chama Iris.relogio_bate() o tempo todo. Ele roda o que venceu
 (despertador, pomodoro...) e fala os avisos de tarefas que rodam em segundo plano.
-Nada interrompe uma conversa: espera a Iris voltar a ficar parada.
+Nada interrompe uma conversa: espera o Orion voltar a ficar parado.
 """
 
 import json
@@ -105,7 +105,7 @@ class Relogio:
         self.agora = agora           # dá pra trocar nos testes
         self.arquivo = arquivo
         self.marcados = {}           # nome -> (quando, função)
-        self.avisos = queue.Queue()  # textos pra falar quando a Iris estiver livre
+        self.avisos = queue.Queue()  # textos pra falar quando o Orion estiver livre
 
     def agora_dt(self):
         return datetime.fromtimestamp(self.agora())
@@ -135,7 +135,7 @@ class Relogio:
         except queue.Empty:
             return None
 
-    # ------------- o que precisa sobreviver a um reinício da Iris (o despertador) -------------
+    # ------------- o que precisa sobreviver a um reinício do Orion (o despertador) -------------
     def ler_estado(self):
         try:
             with open(self.arquivo, encoding="utf-8") as f:

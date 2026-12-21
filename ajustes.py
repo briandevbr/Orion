@@ -1,5 +1,5 @@
 """
-Ajustes da Iris: tudo o que dá pra mudar sem mexer no resto do código.
+Ajustes do Orion: tudo o que dá pra mudar sem mexer no resto do código.
 """
 
 import os
@@ -14,18 +14,21 @@ KOKORO = os.path.join(PASTA, "kokoro")  # kokoro-v1.0.int8.onnx e voices-v1.0.bi
 
 # ---------------------------- RECONHECIMENTO ----------------------------
 USAR_GRAMATICA = True     # True = só reconhece as frases da lista (mais leve e erra menos)
-CONFIANCA_MINIMA = 0.70   # confiança mínima (0 a 1) da palavra "Iris" pra ativar
-CONFIANCA_COM_COMANDO = 0.40  # um "Iris" mais fraco também vale se o resto for um comando completo da lista,
+# O nome dele, que também é a palavra que ativa. Precisa existir no modelo do Vosk (o programa avisa se não
+# existir), e as falas são no masculino ("Orion pronto"). Era "Iris": o Vosk confundia com "isso" e "e".
+NOME = "Orion"
+CONFIANCA_MINIMA = 0.70   # confiança mínima (0 a 1) da palavra "Orion" pra ativar
+CONFIANCA_COM_COMANDO = 0.40  # um "Orion" mais fraco também vale se o resto for um comando completo da lista,
 CONFIANCA_DO_COMANDO = 0.80   # com cada palavra do comando ouvida com pelo menos esta confiança
-JANELA_IRIS_FRACO = 3.0   # "Iris" fraco sozinho (pausa depois dele): um comando claro em até 3 s ainda vale
-# Depois de um "Iris" sozinho, espera isto antes do "Pode falar": se você já estiver falando o comando,
-# ela não interrompe (e não joga fora o que você disse)
+JANELA_NOME_FRACO = 3.0   # "Orion" fraco sozinho (pausa depois dele): um comando claro em até 3 s ainda vale
+# Depois de um "Orion" sozinho, espera isto antes do "Pode falar": se você já estiver falando o comando,
+# ele não interrompe (e não joga fora o que você disse)
 ESPERA_CONTINUAR = 0.8
-ESPERA_COMANDO = 5.0      # segundos esperando o comando depois de um "Iris" sozinho
+ESPERA_COMANDO = 5.0      # segundos esperando o comando depois de um "Orion" sozinho
 ESPERA_CONFIRMA = 10.0    # segundos esperando "sim" ou "não" nos comandos que pedem confirmação
 MICROFONE_LIMPO = "iris-microfone"  # entrada do filtro do PipeWire (sem ruído e sem eco). Sem ela, o padrão
-ABAIXAR_MUSICA = True     # abaixa a música (e vídeos) assim que ouve "Iris", e devolve no fim da conversa
-FATOR_ABAIXAR = 0.3       # 0.3 = a música fica em 30% do volume dela enquanto a Iris ouve e fala
+ABAIXAR_MUSICA = True     # abaixa a música (e vídeos) assim que ouve "Orion", e devolve no fim da conversa
+FATOR_ABAIXAR = 0.3       # 0.3 = a música fica em 30% do volume dela enquanto o Orion ouve e fala
 
 # --------------------------------- VOZ ---------------------------------
 VOZ = None                # ex.: "mb-br4" ou "pt-br+f3". None = a melhor voz feminina instalada

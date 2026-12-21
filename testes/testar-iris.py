@@ -1,8 +1,8 @@
 """
-Testes da Iris com programas FALSOS (ver rodar-testes.sh). Nada é desligado, aberto ou mudado de verdade.
+Testes do Orion com programas FALSOS (ver rodar-testes.sh). Nada é desligado, aberto ou mudado de verdade.
 
-Cada cenário cria uma Iris, "fala" frases pra ela (como se viessem do Vosk) e confere
-o que ela respondeu (as falas), o que mostrou no terminal e o que os programas falsos anotaram.
+Cada cenário cria um Orion, "fala" frases pra ele (como se viessem do Vosk) e confere
+o que ele respondeu (as falas), o que mostrou no terminal e o que os programas falsos anotaram.
 """
 
 import contextlib
@@ -28,7 +28,7 @@ if any(d.rstrip("/") in ("/bin", "/usr/bin", "/usr/local/bin", "/usr/games", "/s
 DOTFILES_TESTE = os.environ["IRIS_DOTFILES"]
 PL = {"treino": {"nome": "treino", "uri": "spotify:playlist:" + "A" * 22}}
 FALAS = []
-AGORA = [0.0]  # relógio falso da Iris (o despertador usa a hora de verdade)
+AGORA = [0.0]  # relógio falso do Orion (o despertador usa a hora de verdade)
 
 
 def hora(texto):
@@ -86,7 +86,7 @@ def conferir(nome, erros):
 
 def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_tem=(),
             dry=False, spotify="Playing", ambiente=None, antes=None, depois=None, sem=()):
-    """falas = [(segundo, "íris pausar", confiança)]; frase None = só o tempo passa.
+    """falas = [(segundo, "orion pausar", confiança)]; frase None = só o tempo passa.
     sem = programas falsos que somem durante o cenário (o de verdade não está no PATH dos testes)."""
     time.sleep(0.05)  # deixa terminar o que ficou em segundo plano no cenário anterior
     arquivo("log", "")
@@ -135,26 +135,26 @@ def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_t
 
 
 # ================================ MÚSICA ================================
-cenario("tocar playlist", [(1, "íris tocar treino", .95)], ["Tocando a playlist treino, Senhor."], log_tem=["OpenUri"])
-cenario("tocar com o Spotify fechado: abre e toca", [(1, "íris tocar treino", .95)],
+cenario("tocar playlist", [(1, "orion tocar treino", .95)], ["Tocando a playlist treino, Senhor."], log_tem=["OpenUri"])
+cenario("tocar com o Spotify fechado: abre e toca", [(1, "orion tocar treino", .95)],
         ["Abrindo o Spotify, Senhor.", "Tocando a playlist treino, Senhor."], spotify="fechado",
         log_tem=["flatpak run com.spotify.Client", "OpenUri"])
-cenario("pausar", [(1, "íris pausar", .95)], ["Música pausada, Senhor."], log_tem=["Player.Pause"])
-cenario("pausar com o Spotify fechado", [(1, "íris pausar", .95)], ["O Spotify está fechado, Senhor."], spotify="fechado")
-cenario("continuar", [(1, "íris continuar", .95)], ["Continuando a música, Senhor."], spotify="Paused",
+cenario("pausar", [(1, "orion pausar", .95)], ["Música pausada, Senhor."], log_tem=["Player.Pause"])
+cenario("pausar com o Spotify fechado", [(1, "orion pausar", .95)], ["O Spotify está fechado, Senhor."], spotify="fechado")
+cenario("continuar", [(1, "orion continuar", .95)], ["Continuando a música, Senhor."], spotify="Paused",
         log_tem=["Player.Play"])
 
 for f in ("que música é essa", "o que está tocando", "nome da música"):
-    cenario(f, [(1, "íris " + f, .95)], ["Está tocando Tempo Perdido, de Legião Urbana, Senhor."], log_tem=["Metadata"])
-cenario("que música é essa (pausada)", [(1, "íris qual é a música", .95)],
+    cenario(f, [(1, "orion " + f, .95)], ["Está tocando Tempo Perdido, de Legião Urbana, Senhor."], log_tem=["Metadata"])
+cenario("que música é essa (pausada)", [(1, "orion qual é a música", .95)],
         ["A música pausada é Tempo Perdido, de Legião Urbana, Senhor."], spotify="Paused")
-cenario("que música é essa (Spotify fechado)", [(1, "íris que música é essa", .95)],
+cenario("que música é essa (Spotify fechado)", [(1, "orion que música é essa", .95)],
         ["O Spotify está fechado, Senhor."], spotify="fechado")
 
-cenario("próxima", [(1, "íris próxima", .95)], ["Próxima música, Senhor."], log_tem=["Player.Next"])
-cenario("pular música", [(1, "íris pular música", .95)], ["Próxima música, Senhor."], log_tem=["Player.Next"])
-cenario("voltar", [(1, "íris voltar", .95)], ["Voltando a música, Senhor."], log_tem=["Player.Previous"])
-cenario("próxima com o Spotify fechado", [(1, "íris próxima", .95)], ["O Spotify está fechado, Senhor."],
+cenario("próxima", [(1, "orion próxima", .95)], ["Próxima música, Senhor."], log_tem=["Player.Next"])
+cenario("pular música", [(1, "orion pular música", .95)], ["Próxima música, Senhor."], log_tem=["Player.Next"])
+cenario("voltar", [(1, "orion voltar", .95)], ["Voltando a música, Senhor."], log_tem=["Player.Previous"])
+cenario("próxima com o Spotify fechado", [(1, "orion próxima", .95)], ["O Spotify está fechado, Senhor."],
         spotify="fechado", log_nao_tem=["Player.Next"])
 
 # =============================== VOLUME ===============================
@@ -184,25 +184,25 @@ def cenario_estado(nome, falas, falou, estado, **kw):
         print(f"     ❌ {erro[0]}")
 
 
-cenario_estado("volume trinta", [(1, "íris volume trinta", .95)], ["Volume em 30 por cento, Senhor."], ("volume", "30"))
-cenario_estado("volume em oitenta por cento", [(1, "íris volume oitenta por cento", .95)],
+cenario_estado("volume trinta", [(1, "orion volume trinta", .95)], ["Volume em 30 por cento, Senhor."], ("volume", "30"))
+cenario_estado("volume em oitenta por cento", [(1, "orion volume oitenta por cento", .95)],
                ["Volume em 80 por cento, Senhor."], ("volume", "80"))
-cenario_estado("volume máximo", [(1, "íris volume no máximo", .95)], ["Volume no máximo, Senhor."], ("volume", "100"))
-cenario_estado("aumentar o volume (+10)", [(1, "íris aumentar o volume", .95)], ["Volume em 60 por cento, Senhor."],
+cenario_estado("volume máximo", [(1, "orion volume no máximo", .95)], ["Volume no máximo, Senhor."], ("volume", "100"))
+cenario_estado("aumentar o volume (+10)", [(1, "orion aumentar o volume", .95)], ["Volume em 60 por cento, Senhor."],
                ("volume", "60"))
-cenario_estado("mais baixo (-10)", [(1, "íris mais baixo", .95)], ["Volume em 40 por cento, Senhor."], ("volume", "40"))
-cenario_estado("aumentar não passa de 100", [(1, "íris mais alto", .95)], ["Volume em 100 por cento, Senhor."],
+cenario_estado("mais baixo (-10)", [(1, "orion mais baixo", .95)], ["Volume em 40 por cento, Senhor."], ("volume", "40"))
+cenario_estado("aumentar não passa de 100", [(1, "orion mais alto", .95)], ["Volume em 100 por cento, Senhor."],
                ("volume", "100"), antes=lambda: arquivo("volume", "95"))
-cenario("qual é o volume", [(1, "íris qual é o volume", .95)], ["O volume está em 50 por cento, Senhor."])
-cenario_estado("mudo: fala antes e silencia", [(1, "íris mudo", .95)], ["Silenciando, Senhor."], ("mudo", "yes"))
-cenario_estado("voltar o som", [(1, "íris voltar o som", .95)], ["Som de volta, Senhor."], ("mudo", "no"),
+cenario("qual é o volume", [(1, "orion qual é o volume", .95)], ["O volume está em 50 por cento, Senhor."])
+cenario_estado("mudo: fala antes e silencia", [(1, "orion mudo", .95)], ["Silenciando, Senhor."], ("mudo", "yes"))
+cenario_estado("voltar o som", [(1, "orion voltar o som", .95)], ["Som de volta, Senhor."], ("mudo", "no"),
                antes=lambda: arquivo("mudo", "yes"))
-cenario_estado("volume tira do mudo", [(1, "íris volume vinte", .95)], ["Volume em 20 por cento, Senhor."],
+cenario_estado("volume tira do mudo", [(1, "orion volume vinte", .95)], ["Volume em 20 por cento, Senhor."],
                ("mudo", "no"), antes=lambda: arquivo("mudo", "yes"))
-cenario("sem pactl: avisa", [(1, "íris volume trinta", .95)], ["Senhor, não consegui mudar o volume."],
+cenario("sem pactl: avisa", [(1, "orion volume trinta", .95)], ["Senhor, não consegui mudar o volume."],
         sem=["pactl"])
 
-# ==================== ABAIXAR A MÚSICA QUANDO CHAMA "IRIS" ====================
+# ==================== ABAIXAR A MÚSICA QUANDO CHAMA "ORION" ====================
 SONS = json.dumps([
     {"index": 42, "corked": False, "mute": False, "properties": {"application.process.binary": "spotify"},
      "volume": {"front-left": {"value": 65536, "value_percent": "100%"},
@@ -213,11 +213,11 @@ SONS = json.dumps([
      "volume": {"mono": {"value": 65536, "value_percent": "100%"}}},
 ])
 ABAIXA, DEVOLVE = "set-sink-input-volume 42 19660 18000", "set-sink-input-volume 42 65536 60000"
-PARCIAL = '{"partial": "íris"}'
+PARCIAL = '{"partial": "orion"}'
 
 
 def teste(nome, funcao, **kw):
-    """Cenário livre: a função recebe a Iris e levanta AssertionError se algo deu errado."""
+    """Cenário livre: a função recebe o Orion e levanta AssertionError se algo deu errado."""
     erro = []
 
     def depois(ir):
@@ -242,10 +242,10 @@ def _com(trecho):
 def comando_inteiro(ir):
     ir.t = 1
     ir.parcial(PARCIAL)
-    assert ABAIXA in log(), "não abaixou o Spotify no 'íris' parcial"
-    assert "set-sink-input-volume 43" not in log(), "abaixou a voz da própria Iris"
+    assert ABAIXA in log(), "não abaixou o Spotify no 'orion' parcial"
+    assert "set-sink-input-volume 43" not in log(), "abaixou a voz do próprio Orion"
     assert "set-sink-input-volume 44" not in log(), "mexeu num som pausado"
-    ir.ouviu([("iris", .95), ("pausar", 1)])
+    ir.ouviu([("orion", .95), ("pausar", 1)])
     ir.som_de_volta(fim_da_conversa=True)
     assert DEVOLVE in log(), "não devolveu o volume no fim"
 
@@ -253,11 +253,11 @@ def comando_inteiro(ir):
 def iris_sozinha(ir):
     ir.t = 1
     ir.parcial(PARCIAL)
-    ir.ouviu([("iris", .95)])
+    ir.ouviu([("orion", .95)])
     ir.som_de_volta(fim_da_conversa=True)
     assert DEVOLVE not in log(), "devolveu o volume antes do comando"
     ir.t = 2
-    ir.passou_tempo()  # silêncio depois do "Iris": ela fala "Pode falar"
+    ir.passou_tempo()  # silêncio depois do "Orion": ele fala "Pode falar"
     ir.parcial(PARCIAL)
     assert log().count("set-sink-input-volume 42") == 1, "abaixou duas vezes"
     ir.t = 3
@@ -285,16 +285,16 @@ def no_diagnostico(ir):
 
 def outra_palavra(ir):
     ir.parcial('{"partial": "tocar"}')
-    assert "set-sink-input-volume" not in log(), "abaixou sem ouvir 'íris'"
+    assert "set-sink-input-volume" not in log(), "abaixou sem ouvir 'orion'"
 
 
-teste("abaixa no 'íris' e devolve no fim do comando", comando_inteiro, falou=["Música pausada, Senhor."])
-teste("'íris' sozinha: continua abaixado até o comando", iris_sozinha, falou=["Pode falar, Senhor."])
-teste("'íris' que não virou frase: devolve depois de 10 s", alarme_falso)
+teste("abaixa no 'orion' e devolve no fim do comando", comando_inteiro, falou=["Música pausada, Senhor."])
+teste("'orion' sozinho: continua abaixado até o comando", iris_sozinha, falou=["Pode falar, Senhor."])
+teste("'orion' que não virou frase: devolve depois de 10 s", alarme_falso)
 teste("--ouvir não abaixa nada", no_diagnostico)
-teste("sem 'íris' não abaixa", outra_palavra)
+teste("sem 'orion' não abaixa", outra_palavra)
 teste("confirmação: só devolve depois da resposta", lambda ir: (
-    ir.parcial(PARCIAL), ir.ouviu([("iris", .95), ("desligar", 1), ("o", 1), ("computador", 1)]),
+    ir.parcial(PARCIAL), ir.ouviu([("orion", .95), ("desligar", 1), ("o", 1), ("computador", 1)]),
     ir.som_de_volta(fim_da_conversa=True), _sem(DEVOLVE),
     setattr(ir, "t", 3), ir.ouviu([("nao", 1)]), ir.som_de_volta(fim_da_conversa=True), _com(DEVOLVE)))
 
@@ -333,21 +333,21 @@ def horas_por_extenso():
 
 teste("horas por extenso", lambda ir: horas_por_extenso())
 teste("me acorda às seis (22h): amanhã de manhã", lambda ir: (
-    ir.ouviu([(w, .95) for w in "iris me acorda as seis".split()]), marcado_para("22/12 06:00")),
+    ir.ouviu([(w, .95) for w in "orion me acorda as seis".split()]), marcado_para("22/12 06:00")),
     falou=["Despertador marcado para amanhã, às seis horas, Senhor."])
 teste("me acorda às seis (10h): hoje às 18h", lambda ir: (
-    hora("21/12 10:00"), ir.ouviu([(w, .95) for w in "iris me acorda as seis".split()]), marcado_para("21/12 18:00")),
+    hora("21/12 10:00"), ir.ouviu([(w, .95) for w in "orion me acorda as seis".split()]), marcado_para("21/12 18:00")),
     falou=["Despertador marcado para hoje, às dezoito horas, Senhor."])
 teste("às seis da manhã (10h): amanhã", lambda ir: (
-    hora("21/12 10:00"), ir.ouviu([(w, .95) for w in "iris me acorda as seis da manha".split()]),
+    hora("21/12 10:00"), ir.ouviu([(w, .95) for w in "orion me acorda as seis da manha".split()]),
     marcado_para("22/12 06:00")), falou=["amanhã, às seis horas"])
 teste("despertador às sete e meia da noite", lambda ir: (
-    hora("21/12 10:00"), ir.ouviu([(w, .95) for w in "iris despertador as sete e meia da noite".split()]),
+    hora("21/12 10:00"), ir.ouviu([(w, .95) for w in "orion despertador as sete e meia da noite".split()]),
     marcado_para("21/12 19:30")), falou=["hoje, às dezenove e meia"])
 
 
 def toca_na_hora(ir):
-    ir.ouviu([(w, .95) for w in "iris me acorda as seis".split()])
+    ir.ouviu([(w, .95) for w in "orion me acorda as seis".split()])
     hora("22/12 05:59")
     ir.relogio_bate()
     assert not any("acordar" in f for f in FALAS), "tocou antes da hora"
@@ -368,7 +368,7 @@ def soneca(ir):
     ir.marcar_despertador(6, 0, None)
     hora("22/12 06:00")
     ir.relogio_bate()
-    ir.ouviu([(w, .95) for w in "iris mais cinco minutos".split()])
+    ir.ouviu([(w, .95) for w in "orion mais cinco minutos".split()])
     assert "Player.Pause" in log(), "a soneca não pausou a música"
     marcado_para("22/12 06:05")
     FALAS.clear()
@@ -378,24 +378,24 @@ def soneca(ir):
 
 
 teste("soneca: pausa e toca de novo em 5 min", soneca)
-teste("soneca sem despertador tocando", lambda ir: ir.ouviu([("iris", .95), ("soneca", 1)]),
+teste("soneca sem despertador tocando", lambda ir: ir.ouviu([("orion", .95), ("soneca", 1)]),
       falou=["Senhor, o despertador não está tocando."])
 teste("cancelar despertador", lambda ir: (
-    ir.marcar_despertador(6, 0, None), ir.ouviu([(w, .95) for w in "iris cancelar o despertador".split()]),
+    ir.marcar_despertador(6, 0, None), ir.ouviu([(w, .95) for w in "orion cancelar o despertador".split()]),
     _sem_despertador(ir)), falou=["Despertador cancelado, Senhor."])
 
 
 teste("desligar o despertador tocando: pausa a música", lambda ir: (
     ir.marcar_despertador(6, 0, None), hora("22/12 06:00"), ir.relogio_bate(),
-    ir.ouviu([(w, .95) for w in "iris desligar o despertador".split()]), _com("Player.Pause")),
+    ir.ouviu([(w, .95) for w in "orion desligar o despertador".split()]), _com("Player.Pause")),
     falou=["Despertador desligado, Senhor."])
-teste("cancelar sem despertador", lambda ir: ir.ouviu([(w, .95) for w in "iris cancelar despertador".split()]),
+teste("cancelar sem despertador", lambda ir: ir.ouviu([(w, .95) for w in "orion cancelar despertador".split()]),
       falou=["Senhor, não tem despertador marcado."])
 teste("quando é o despertador", lambda ir: (
-    ir.marcar_despertador(7, 15, "manha"), ir.ouviu([(w, .95) for w in "iris quando e o despertador".split()])),
+    ir.marcar_despertador(7, 15, "manha"), ir.ouviu([(w, .95) for w in "orion quando e o despertador".split()])),
     falou=["O despertador está marcado para amanhã, às sete e quinze, Senhor."])
 teste("não toca no meio de uma conversa", lambda ir: (
-    ir.marcar_despertador(6, 0, None), ir.ouviu([("iris", .95)]), hora("22/12 06:00"), ir.relogio_bate(),
+    ir.marcar_despertador(6, 0, None), ir.ouviu([("orion", .95)]), hora("22/12 06:00"), ir.relogio_bate(),
     _nao_falou("Hora de acordar")))
 
 
@@ -405,19 +405,19 @@ def reinicio(ir, minutos_atras, deve_tocar):
     ir.carregar_estado()
     ir.relogio_bate()
     tocou = any("Hora de acordar" in f for f in FALAS)
-    assert tocou == deve_tocar, f"{'não tocou' if deve_tocar else 'tocou'} depois de reiniciar a Iris"
+    assert tocou == deve_tocar, f"{'não tocou' if deve_tocar else 'tocou'} depois de reiniciar o Orion"
 
 
-teste("reiniciou a Iris 10 min depois da hora: toca", lambda ir: reinicio(ir, 10, True))
+teste("reiniciou o Orion 10 min depois da hora: toca", lambda ir: reinicio(ir, 10, True))
 teste("reiniciou 2 h depois: descarta", lambda ir: reinicio(ir, 120, False))
 
 # ================================ ESTUDO ================================
 for f in ("modo estudo", "hora de estudar", "vamos estudar"):
-    cenario(f, [(1, "íris " + f, .95)],
+    cenario(f, [(1, "orion " + f, .95)],
             ["Modo estudo, Senhor.", "Tocando a playlist lo-fi de estudo, Senhor.", "Bons estudos, Senhor."],
             log_tem=["code", "xdg-open https://www.freecodecamp.org/learn",
                      "OpenUri string:spotify:playlist:56bePllyaTBG06tEazV54v"])
-cenario("modo estudo usa a playlist 'estudo' do playlists.json, se tiver", [(1, "íris modo estudo", .95)],
+cenario("modo estudo usa a playlist 'estudo' do playlists.json, se tiver", [(1, "orion modo estudo", .95)],
         ["Tocando a playlist estudo, Senhor."],
         antes=lambda: PL.update(estudo={"nome": "estudo", "uri": "spotify:playlist:" + "E" * 22}),
         depois=lambda ir: PL.pop("estudo"))
@@ -425,10 +425,10 @@ cenario("modo estudo usa a playlist 'estudo' do playlists.json, se tiver", [(1, 
 
 
 def pomodoro_completo(ir):
-    ir.ouviu([("iris", .95), ("pomodoro", 1)])
+    ir.ouviu([("orion", .95), ("pomodoro", 1)])
     assert FALAS[-1] == "Pomodoro iniciado, Senhor. Vinte e cinco minutos de foco. Bom trabalho.", FALAS[-1]
     hora("21/12 22:12")
-    ir.ouviu([(w, .95) for w in "iris quanto falta".split()])
+    ir.ouviu([(w, .95) for w in "orion quanto falta".split()])
     assert FALAS[-1] == "Faltam treze minutos de foco, Senhor.", FALAS[-1]
     hora("21/12 22:25")
     ir.relogio_bate()
@@ -444,7 +444,7 @@ def pomodoro_completo(ir):
     hora("21/12 23:55")
     ir.relogio_bate()
     assert "Você completou quatro focos. Quinze minutos de pausa." in FALAS[-1], FALAS[-1]
-    ir.ouviu([(w, .95) for w in "iris parar o pomodoro".split()])
+    ir.ouviu([(w, .95) for w in "orion parar o pomodoro".split()])
     assert FALAS[-1] == "Pomodoro encerrado, Senhor. Você completou quatro focos.", FALAS[-1]
     hora("22/12 01:00")
     ir.relogio_bate()
@@ -452,10 +452,10 @@ def pomodoro_completo(ir):
 
 
 teste("pomodoro: 25/5, quanto falta, pausa longa e parar", pomodoro_completo)
-teste("pomodoro já rodando", lambda ir: (ir.ouviu([("iris", .95), ("pomodoro", 1)]),
-                                         ir.ouviu([("iris", .95), ("pomodoro", 1)])),
+teste("pomodoro já rodando", lambda ir: (ir.ouviu([("orion", .95), ("pomodoro", 1)]),
+                                         ir.ouviu([("orion", .95), ("pomodoro", 1)])),
       falou=["O pomodoro já está rodando, Senhor. Faltam vinte e cinco minutos de foco, Senhor."])
-cenario("parar sem pomodoro", [(1, "íris parar pomodoro", .95)], ["Senhor, não tem pomodoro rodando."])
+cenario("parar sem pomodoro", [(1, "orion parar pomodoro", .95)], ["Senhor, não tem pomodoro rodando."])
 
 PROJ = os.path.join(os.environ["HOME"], "Documents", "projetos", "OrganizeMe")
 
@@ -472,17 +472,17 @@ def criar_projeto(package=None):
 
 
 for f in ("abrir organize me", "abrir o projeto organize me"):
-    cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Organize Me, Senhor."], antes=criar_projeto,
+    cenario(f, [(1, "orion " + f, .95)], ["Abrindo o Organize Me, Senhor."], antes=criar_projeto,
             log_tem=[f"code {PROJ}", f"python3 -m http.server 5500 --bind 127.0.0.1 --directory {PROJ}",
                      "xdg-open http://127.0.0.1:5500/"])
-cenario("projeto com npm: roda npm run dev num terminal", [(1, "íris abrir organize me", .95)],
+cenario("projeto com npm: roda npm run dev num terminal", [(1, "orion abrir organize me", .95)],
         ["Abrindo o Organize Me, Senhor."], antes=lambda: criar_projeto({"scripts": {"dev": "vite"}}),
         log_tem=["cosmic-term -e bash -c npm run dev; exec bash (em OrganizeMe)"], log_nao_tem=["http.server"])
-cenario("projeto sem pasta", [(1, "íris abrir organize me", .95)], ["Senhor, não achei a pasta do Organize Me."],
+cenario("projeto sem pasta", [(1, "orion abrir organize me", .95)], ["Senhor, não achei a pasta do Organize Me."],
         antes=lambda: __import__("shutil").rmtree(PROJ, ignore_errors=True), log_nao_tem=["code"])
-cenario("abrir o seu código", [(1, "íris abrir o seu código", .95)], ["Abrindo o meu código, Senhor."],
+cenario("abrir o seu código", [(1, "orion abrir o seu código", .95)], ["Abrindo o meu código, Senhor."],
         log_tem=["code " + os.path.dirname(AQUI)])
-cenario("parar o servidor sem servidor", [(1, "íris parar o servidor", .95)],
+cenario("parar o servidor sem servidor", [(1, "orion parar o servidor", .95)],
         ["Senhor, não tem servidor que eu tenha aberto rodando."])
 
 
@@ -507,34 +507,34 @@ def repo_organizeme(sujo):
 
 def sem_mudar_o_git(ir):
     antes = sorted(os.listdir(os.path.join(PROJ, ".git")))
-    ir.ouviu([(w, .95) for w in "iris status dos projetos".split()])
+    ir.ouviu([(w, .95) for w in "orion status dos projetos".split()])
     assert sorted(os.listdir(os.path.join(PROJ, ".git"))) == antes, "o status mexeu na pasta .git"
 
 
-cenario("status do organize me (2 mudados)", [(1, "íris status do organize me", .95)],
+cenario("status do organize me (2 mudados)", [(1, "orion status do organize me", .95)],
         ["Organize Me: dois arquivos mudados. É só isso, Senhor."], antes=lambda: repo_organizeme(True))
-cenario("status do organize me (limpo)", [(1, "íris status do organize me", .95)], ["Tudo limpo, Senhor."],
+cenario("status do organize me (limpo)", [(1, "orion status do organize me", .95)], ["Tudo limpo, Senhor."],
         antes=lambda: repo_organizeme(False))
-cenario("status dos projetos (todos)", [(1, "íris status dos projetos", .95)], ["Organize Me: dois arquivos mudados."],
-        antes=lambda: repo_organizeme(True), saida=["📦 Iris"])
+cenario("status dos projetos (todos)", [(1, "orion status dos projetos", .95)], ["Organize Me: dois arquivos mudados."],
+        antes=lambda: repo_organizeme(True), saida=["📦 Orion"])
 teste("o status só lê (não mexe no .git)", sem_mudar_o_git)
 teste("frase do status com branch e commits", lambda ir: _igual(
-    I.estudo.frase_status("Iris", {"branch": "jarvis", "mudados": 1, "enviar": 3, "baixar": 0}),
-    "Iris, na branch jarvis: um arquivo mudado e três commits para enviar."))
+    I.estudo.frase_status("Orion", {"branch": "jarvis", "mudados": 1, "enviar": 3, "baixar": 0}),
+    "Orion, na branch jarvis: um arquivo mudado e três commits para enviar."))
 
 TEXTO_EN = "Hello, Senhor. This is a test."
 for f in ("lê em inglês", "ler em inglês", "leia em inglês"):
-    cenario(f, [(1, "íris " + f, .95)], ["[en] Hello, Senhor. This is a test."],
+    cenario(f, [(1, "orion " + f, .95)], ["[en] Hello, Senhor. This is a test."],
             antes=lambda: arquivo("copiado", TEXTO_EN))
-cenario("lê em inglês devagar", [(1, "íris lê em inglês devagar", .95)], ["[en devagar] Hello"],
+cenario("lê em inglês devagar", [(1, "orion lê em inglês devagar", .95)], ["[en devagar] Hello"],
         antes=lambda: arquivo("copiado", TEXTO_EN))
-cenario("lê o texto (português)", [(1, "íris lê o texto", .95)], ["Olá, mundo."],
+cenario("lê o texto (português)", [(1, "orion lê o texto", .95)], ["Olá, mundo."],
         antes=lambda: arquivo("copiado", "Olá,\n mundo."))
-cenario("nada copiado", [(1, "íris lê em inglês", .95)], ["Senhor, não tem texto copiado."],
+cenario("nada copiado", [(1, "orion lê em inglês", .95)], ["Senhor, não tem texto copiado."],
         antes=lambda: arquivo("copiado", "  \n"))
-cenario("texto grande: lê só o começo", [(1, "íris lê em inglês", .95)], ["O texto é grande, Senhor."],
+cenario("texto grande: lê só o começo", [(1, "orion lê em inglês", .95)], ["O texto é grande, Senhor."],
         antes=lambda: arquivo("copiado", "word " * 1000))
-cenario("sem o wl-paste: avisa e mostra o comando", [(1, "íris lê em inglês", .95)],
+cenario("sem o wl-paste: avisa e mostra o comando", [(1, "orion lê em inglês", .95)],
         ["Senhor, falta o programa que lê o texto copiado."], saida=["sudo apt install wl-clipboard"],
         sem=["wl-paste"])
 
@@ -551,23 +551,23 @@ teste("textos longos são lidos em pedaços de frases", lambda ir: pedacos_ok())
 
 
 def palavra_do_dia(ir):
-    ir.ouviu([(w, .95) for w in "iris palavra do dia".split()])
+    ir.ouviu([(w, .95) for w in "orion palavra do dia".split()])
     primeira = list(FALAS)
     assert primeira[0] == "Palavra do dia, Senhor." and primeira[1].startswith("[en] "), primeira
     assert primeira[2].startswith("Significa: "), primeira
     FALAS.clear()
-    ir.ouviu([(w, .95) for w in "iris qual e a palavra do dia".split()])
+    ir.ouviu([(w, .95) for w in "orion qual e a palavra do dia".split()])
     assert FALAS == primeira, "a palavra do dia mudou no mesmo dia"
     FALAS.clear()
-    ir.ouviu([(w, .95) for w in "iris outra palavra".split()])
+    ir.ouviu([(w, .95) for w in "orion outra palavra".split()])
     assert FALAS[0] == "Outra palavra, Senhor." and FALAS[1] != primeira[1], FALAS
     outra = FALAS[1]
     FALAS.clear()
-    ir.ouviu([(w, .95) for w in "iris repete a palavra".split()])
+    ir.ouviu([(w, .95) for w in "orion repete a palavra".split()])
     assert FALAS[0] == outra.replace("[en]", "[en devagar]"), FALAS
     hora("22/12 22:00")
     FALAS.clear()
-    ir.ouviu([(w, .95) for w in "iris palavra do dia".split()])
+    ir.ouviu([(w, .95) for w in "orion palavra do dia".split()])
     assert FALAS[1] != primeira[1], "a palavra não mudou no outro dia"
 
 
@@ -618,10 +618,10 @@ def sem_cpu_falsa(ir):
 
 
 for f in ("como tá o pê cê", "como está o computador", "temperatura do pê cê"):
-    cenario(f, [(1, "íris " + f, .95)],
+    cenario(f, [(1, "orion " + f, .95)],
             ["Tudo tranquilo, Senhor. Processador em 12 por cento, a 48 graus. Memória: 5,2 de 11 gigas em uso.",
              "gigas livres no disco.", "Ligado há três horas e vinte minutos."], antes=com_cpu(12), depois=sem_cpu_falsa)
-cenario("PC puxado: veredito de atenção primeiro", [(1, "íris como tá o pê cê", .95)],
+cenario("PC puxado: veredito de atenção primeiro", [(1, "orion como tá o pê cê", .95)],
         ["Atenção, Senhor: o processador está puxado e a temperatura está alta."],
         antes=lambda: (com_cpu(97)(), arquivo("raiz/sys/class/hwmon/hwmon3/temp1_input", "91000")),
         depois=sem_cpu_falsa)
@@ -659,36 +659,38 @@ teste("ligado há (dias, horas e minutos)", lambda ir: (
 
 IMAGENS = os.path.join(os.environ["HOME"], "Imagens")
 for f in ("print", "tira um print", "captura de tela"):
-    cenario(f, [(1, "íris " + f, .95)], ["Print salvo em Imagens, Senhor."], antes=lambda: os.makedirs(IMAGENS, exist_ok=True),
+    cenario(f, [(1, "orion " + f, .95)], ["Print salvo em Imagens, Senhor."], antes=lambda: os.makedirs(IMAGENS, exist_ok=True),
             log_tem=[f"cosmic-screenshot --interactive=false --modal=false --notify=true --save-dir={IMAGENS}"])
-cenario("print que falhou", [(1, "íris print", .95)], ["Senhor, o print falhou."], ambiente={"FAKE_PRINT": "1"})
+cenario("print que falhou", [(1, "orion print", .95)], ["Senhor, o print falhou."], ambiente={"FAKE_PRINT": "1"})
 
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
-    cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])
+    cenario(f, [(1, "orion " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])
 for f, fala, opcao in (("espelhar tela", "Espelhando as telas, Senhor.", "espelhar"),
                        ("estender as telas", "Estendendo as telas, Senhor.", "estender"),
                        ("só notebook", "Deixando só a tela do notebook, Senhor.", "notebook"),
                        ("só o monitor", "Deixando só o monitor, Senhor.", "monitor")):
-    cenario(f"{f} (dry-run)", [(1, "íris " + f, .95)], [fala], saida=["DRY_RUN=1: rodaria"], dry=True,
+    cenario(f"{f} (dry-run)", [(1, "orion " + f, .95)], [fala], saida=["DRY_RUN=1: rodaria"], dry=True,
             log_tem=[f"escolher-telas {opcao} DRY_RUN=1"])
-cenario("só monitor (normal: chama o script sem DRY_RUN)", [(1, "íris só monitor", .95)],
+cenario("só monitor (normal: chama o script sem DRY_RUN)", [(1, "orion só monitor", .95)],
         ["Deixando só o monitor, Senhor."], log_tem=["escolher-telas monitor DRY_RUN=0"])
 
 # ============================== CONVERSA ==============================
-cenario("sem 'Iris' no começo: ignora", [(1, "tocar treino", .95)], nao_falou=["Senhor"], log_nao_tem=["OpenUri"])
-cenario("confiança baixa: ignora", [(1, "íris pausar", .5)], nao_falou=["Senhor"], log_nao_tem=["Pause"])
-cenario("frase fora da lista", [(1, "íris abrir youtube", .95)], ["Não entendi, Senhor."], log_nao_tem=["xdg-open"])
-cenario("'Iris' sozinha e depois o comando", [(1, "íris", .95), (3, "pausar", 1)],
+cenario("sem 'Orion' no começo: ignora", [(1, "tocar treino", .95)], nao_falou=["Senhor"], log_nao_tem=["OpenUri"])
+cenario("o nome antigo não ativa mais ('íris pausar')", [(1, "íris pausar", .95)], nao_falou=["Senhor"],
+        log_nao_tem=["Pause"])
+cenario("confiança baixa: ignora", [(1, "orion pausar", .5)], nao_falou=["Senhor"], log_nao_tem=["Pause"])
+cenario("frase fora da lista", [(1, "orion abrir youtube", .95)], ["Não entendi, Senhor."], log_nao_tem=["xdg-open"])
+cenario("'Orion' sozinho e depois o comando", [(1, "orion", .95), (3, "pausar", 1)],
         ["Pode falar, Senhor.", "Música pausada, Senhor."])
-cenario("'Iris' sozinha e silêncio", [(1, "íris", .95), (2, None, 0), (8, None, 0)],
+cenario("'Orion' sozinho e silêncio", [(1, "orion", .95), (2, None, 0), (8, None, 0)],
         ["Pode falar, Senhor.", "Não ouvi o comando, Senhor."])
 
 
 def continuou_falando(ir):
-    """'Iris' [pausinha] 'pausar': o Vosk fecha o 'Iris' sozinho, mas você já está falando o comando."""
+    """'Orion' [pausinha] 'pausar': o Vosk fecha o 'Orion' sozinho, mas você já está falando o comando."""
     ir.t = 1.0
-    ir.ouviu([("iris", .9)])
+    ir.ouviu([("orion", .9)])
     ir.t = 1.4
     ir.passou_tempo()
     ir.parcial('{"partial": "pausa"}')  # você continuou falando
@@ -700,7 +702,7 @@ def continuou_falando(ir):
 
 def pausa_longa(ir):
     ir.t = 1.0
-    ir.ouviu([("iris", .9)])
+    ir.ouviu([("orion", .9)])
     ir.t = 1.5
     ir.passou_tempo()
     assert not FALAS, f"falou cedo demais: {FALAS}"
@@ -708,93 +710,93 @@ def pausa_longa(ir):
     ir.passou_tempo()
 
 
-teste("'Iris' e o comando logo depois: não interrompe nem perde o comando", continuou_falando,
+teste("'Orion' e o comando logo depois: não interrompe nem perde o comando", continuou_falando,
       falou=["Música pausada, Senhor."], nao_falou=["Pode falar"], log_tem=["Player.Pause"])
-teste("'Iris' e silêncio: pede o comando depois de 0,8 s", pausa_longa, falou=["Pode falar, Senhor."])
-teste("'Iris' fraco + comando bem ouvido: executa", lambda ir: ir.ouviu([("iris", .5), ("pausar", .95)]),
+teste("'Orion' e silêncio: pede o comando depois de 0,8 s", pausa_longa, falou=["Pode falar, Senhor."])
+teste("'Orion' fraco + comando bem ouvido: executa", lambda ir: ir.ouviu([("orion", .5), ("pausar", .95)]),
       falou=["Música pausada, Senhor."], log_tem=["Player.Pause"])
-teste("'Iris' fraco + comando de várias palavras: executa",
-      lambda ir: ir.ouviu([("iris", .45), ("que", .9), ("horas", 1), ("sao", .85)]), falou=["Senhor"])
-teste("'Iris' fraco + comando duvidoso: ignora", lambda ir: ir.ouviu([("iris", .5), ("pausar", .6)]),
+teste("'Orion' fraco + comando de várias palavras: executa",
+      lambda ir: ir.ouviu([("orion", .45), ("que", .9), ("horas", 1), ("sao", .85)]), falou=["Senhor"])
+teste("'Orion' fraco + comando duvidoso: ignora", lambda ir: ir.ouviu([("orion", .5), ("pausar", .6)]),
       nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
-teste("'Iris' fraco sozinho: ignora", lambda ir: ir.ouviu([("iris", .5)]), nao_falou=["Senhor"])
-teste("'Iris' muito fraco + comando: ignora", lambda ir: ir.ouviu([("iris", .3), ("pausar", 1)]),
+teste("'Orion' fraco sozinho: ignora", lambda ir: ir.ouviu([("orion", .5)]), nao_falou=["Senhor"])
+teste("'Orion' muito fraco + comando: ignora", lambda ir: ir.ouviu([("orion", .3), ("pausar", 1)]),
       nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
 
 
 def fraco_e_pausa(ir, depois, frase, conf=1.0):
     ir.t = 1.0
-    ir.ouviu([("iris", .58)])
+    ir.ouviu([("orion", .58)])
     ir.t = 1.0 + depois
     ir.passou_tempo()
     ir.ouviu([(p, conf) for p in frase.split()])
 
 
-teste("'Iris' fraco [pausa] comando claro: executa", lambda ir: fraco_e_pausa(ir, 1.5, "pausar"),
+teste("'Orion' fraco [pausa] comando claro: executa", lambda ir: fraco_e_pausa(ir, 1.5, "pausar"),
       falou=["Música pausada, Senhor."], log_tem=["Player.Pause"])
-teste("'Iris' fraco [pausa] comando duvidoso: ignora", lambda ir: fraco_e_pausa(ir, 1.5, "pausar", .6),
+teste("'Orion' fraco [pausa] comando duvidoso: ignora", lambda ir: fraco_e_pausa(ir, 1.5, "pausar", .6),
       nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
-teste("'Iris' fraco [pausa longa] comando: ignora", lambda ir: fraco_e_pausa(ir, 4.0, "pausar"),
+teste("'Orion' fraco [pausa longa] comando: ignora", lambda ir: fraco_e_pausa(ir, 4.0, "pausar"),
       nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
-teste("'Iris' fraco: só vale pra fala seguinte",
+teste("'Orion' fraco: só vale pra fala seguinte",
       lambda ir: (fraco_e_pausa(ir, 1.0, "valeu", .3), setattr(ir, "t", 2.5), ir.ouviu([("pausar", 1)])),
       nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
-teste("'Iris' fraco [pausa] desligar: ainda pede confirmação",
+teste("'Orion' fraco [pausa] desligar: ainda pede confirmação",
       lambda ir: fraco_e_pausa(ir, 1.5, "desligar o computador"), falou=["Confirma, Senhor?"],
       log_nao_tem=["desligar-hacker", "systemctl"])
-teste("'Iris' fraco + frase que não é comando: ignora", lambda ir: ir.ouviu([("iris", .5), ("vamos", 1)]),
+teste("'Orion' fraco + frase que não é comando: ignora", lambda ir: ir.ouviu([("orion", .5), ("vamos", 1)]),
       nao_falou=["Senhor"])
 
 # =============================== DESLIGAR ===============================
-cenario("desligar -> não", [(1, "íris desligar o computador", .95), (3, "não", 1)],
+cenario("desligar -> não", [(1, "orion desligar o computador", .95), (3, "não", 1)],
         ["Confirma, Senhor?", "Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
-cenario("desligar -> silêncio 10 s", [(1, "íris desligar o computador", .95), (12, None, 0)],
+cenario("desligar -> silêncio 10 s", [(1, "orion desligar o computador", .95), (12, None, 0)],
         ["Sem resposta, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
-cenario("desligar -> outra frase cancela", [(1, "íris desligar o computador", .95), (3, "pausar", 1)],
+cenario("desligar -> outra frase cancela", [(1, "orion desligar o computador", .95), (3, "pausar", 1)],
         ["Cancelado, Senhor."], log_nao_tem=["desligar-hacker", "Pause"])
-cenario("desligar -> sim (dry-run): barra com DRY_RUN=1", [(1, "íris desligar o computador", .95), (3, "sim", 1)],
+cenario("desligar -> sim (dry-run): barra com DRY_RUN=1", [(1, "orion desligar o computador", .95), (3, "sim", 1)],
         ["Simulação concluída, Senhor."], dry=True, log_tem=["desligar-hacker --barra DRY_RUN=1"], log_nao_tem=["systemctl"])
-cenario("desligar -> 'pode' também confirma", [(1, "íris desligar o computador", .95), (3, "pode", 1)],
+cenario("desligar -> 'pode' também confirma", [(1, "orion desligar o computador", .95), (3, "pode", 1)],
         ["Simulação concluída, Senhor."], dry=True, log_tem=["desligar-hacker --barra DRY_RUN=1"])
-cenario("desligar -> sim -> Cancelar na barra", [(1, "íris desligar o computador", .95), (3, "sim", 1)],
+cenario("desligar -> sim -> Cancelar na barra", [(1, "orion desligar o computador", .95), (3, "sim", 1)],
         ["Cancelado, Senhor. O computador continua ligado."], ambiente={"FAKE_BARRA": "77"},
         saida=["barra cancelada"], log_nao_tem=["systemctl"])
-cenario("desligar -> sim (normal): abre a barra de verdade (falsa)", [(1, "íris desligar o computador", .95), (3, "sim", 1)],
+cenario("desligar -> sim (normal): abre a barra de verdade (falsa)", [(1, "orion desligar o computador", .95), (3, "sim", 1)],
         ["Desligando o computador, Senhor."], log_tem=["desligar-hacker --barra DRY_RUN=0"])
 
-cenario("desligar o pê cê -> sim (dry-run)", [(1, "íris desligar o pê cê", .95), (3, "sim", 1)],
+cenario("desligar o pê cê -> sim (dry-run)", [(1, "orion desligar o pê cê", .95), (3, "sim", 1)],
         ["Simulação concluída, Senhor."], dry=True, log_tem=["desligar-hacker --barra DRY_RUN=1"])
 
 # =============================== REINICIAR ===============================
 for f in ("reiniciar", "reiniciar o computador"):
-    cenario(f"{f} -> sim (dry-run): barra com systemctl reboot", [(1, "íris " + f, .95), (3, "sim", 1)],
+    cenario(f"{f} -> sim (dry-run): barra com systemctl reboot", [(1, "orion " + f, .95), (3, "sim", 1)],
             ["Reiniciar o computador. Confirma, Senhor?", "Simulação, Senhor. Vou mostrar a tela de reiniciar",
              "Simulação concluída, Senhor."], dry=True,
             log_tem=["desligar-hacker --barra systemctl reboot DRY_RUN=1"], log_nao_tem=["FAKE systemctl"])
-cenario("reiniciar -> não", [(1, "íris reiniciar", .95), (3, "não", 1)],
+cenario("reiniciar -> não", [(1, "orion reiniciar", .95), (3, "não", 1)],
         ["Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
-cenario("reiniciar -> sim -> Cancelar na barra", [(1, "íris reiniciar", .95), (3, "sim", 1)],
+cenario("reiniciar -> sim -> Cancelar na barra", [(1, "orion reiniciar", .95), (3, "sim", 1)],
         ["Cancelado, Senhor. O computador continua ligado."], ambiente={"FAKE_BARRA": "77"}, log_nao_tem=["FAKE systemctl"])
-cenario("reiniciar -> sim (normal): barra de verdade (falsa)", [(1, "íris reiniciar", .95), (3, "sim", 1)],
+cenario("reiniciar -> sim (normal): barra de verdade (falsa)", [(1, "orion reiniciar", .95), (3, "sim", 1)],
         ["Reiniciando o computador, Senhor."], log_tem=["desligar-hacker --barra systemctl reboot DRY_RUN=0"])
-cenario("reiniciar sem o dotfiles (dry-run): só simula", [(1, "íris reiniciar", .95), (3, "sim", 1)],
+cenario("reiniciar sem o dotfiles (dry-run): só simula", [(1, "orion reiniciar", .95), (3, "sim", 1)],
         ["Simulação, Senhor. Eu reiniciaria agora, sem a barra."], dry=True,
         log_nao_tem=["systemctl"], antes=lambda: setattr(I.sistema, "DOTFILES", "/nao/existe"),
         depois=lambda ir: setattr(I.sistema, "DOTFILES", DOTFILES_TESTE))
 
 # ========================== BLOQUEAR E SUSPENDER ==========================
 for f in ("bloquear", "bloquear a tela", "travar a tela"):
-    cenario(f, [(1, "íris " + f, .95)], ["Bloqueando a tela, Senhor."], log_tem=["FAKE loginctl lock-session"])
-cenario("bloquear (dry-run): não bloqueia", [(1, "íris bloquear", .95)], ["Simulação, Senhor. Eu bloquearia a tela agora."],
+    cenario(f, [(1, "orion " + f, .95)], ["Bloqueando a tela, Senhor."], log_tem=["FAKE loginctl lock-session"])
+cenario("bloquear (dry-run): não bloqueia", [(1, "orion bloquear", .95)], ["Simulação, Senhor. Eu bloquearia a tela agora."],
         dry=True, log_nao_tem=["loginctl"])
-cenario("bloquear que falhou", [(1, "íris bloquear", .95)], ["Senhor, não consegui bloquear a tela."],
+cenario("bloquear que falhou", [(1, "orion bloquear", .95)], ["Senhor, não consegui bloquear a tela."],
         ambiente={"FAKE_LOGINCTL": "1"}, log_tem=["lock-sessions"])
-cenario("suspender -> sim: pausa e suspende", [(1, "íris suspender", .95), (3, "sim", 1)],
+cenario("suspender -> sim: pausa e suspende", [(1, "orion suspender", .95), (3, "sim", 1)],
         ["Suspender o computador. Confirma, Senhor?", "Suspendendo, Senhor. Até já."],
         log_tem=["Player.Pause", "FAKE systemctl suspend"])
-cenario("suspender -> não", [(1, "íris suspender o computador", .95), (3, "não", 1)],
+cenario("suspender -> não", [(1, "orion suspender o computador", .95), (3, "não", 1)],
         ["Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["systemctl", "Pause"])
-cenario("suspender (dry-run)", [(1, "íris suspender", .95), (3, "pode", 1)], ["Simulação, Senhor. Eu suspenderia agora."],
+cenario("suspender (dry-run)", [(1, "orion suspender", .95), (3, "pode", 1)], ["Simulação, Senhor. Eu suspenderia agora."],
         dry=True, log_nao_tem=["systemctl"])
 
 # ================================ FAXINA ================================
@@ -818,16 +820,16 @@ def disco_de_verdade(ir):
 
 
 for f in ("faxina", "fazer uma faxina", "limpar o computador"):
-    cenario(f"{f} -> sim: clean no terminal e fala quanto liberou", [(1, "íris " + f, .95), (3, "sim", 1)],
+    cenario(f"{f} -> sim: clean no terminal e fala quanto liberou", [(1, "orion " + f, .95), (3, "sim", 1)],
             ["Faxina no sistema", "Confirma, Senhor?", "Abrindo a faxina no terminal, Senhor.",
              "Faxina terminada, Senhor. Liberou 1,2 gigas."], antes=liberou(int(1.2 * 1024 ** 3)),
             depois=disco_de_verdade,
             log_tem=["cosmic-term --no-daemon -e bash -ic clean; echo; read -rp 'Pronto. Aperte Enter para fechar. '"])
-cenario("faxina que não liberou nada", [(1, "íris faxina", .95), (3, "sim", 1)],
+cenario("faxina que não liberou nada", [(1, "orion faxina", .95), (3, "sim", 1)],
         ["Faxina terminada, Senhor. O sistema já estava limpo."], antes=liberou(0), depois=disco_de_verdade)
-cenario("faxina -> não", [(1, "íris faxina", .95), (3, "não", 1)], ["Cancelado, Senhor. Nada foi apagado."],
+cenario("faxina -> não", [(1, "orion faxina", .95), (3, "não", 1)], ["Cancelado, Senhor. Nada foi apagado."],
         log_nao_tem=["cosmic-term"])
-cenario("faxina (dry-run): clean -n, só simula", [(1, "íris faxina", .95), (3, "sim", 1)],
+cenario("faxina (dry-run): clean -n, só simula", [(1, "orion faxina", .95), (3, "sim", 1)],
         ["Simulação da faxina, Senhor.", "A simulação da faxina terminou, Senhor. Nada foi apagado."], dry=True,
         depois=esperar_faxina, log_tem=["bash -ic clean -n;"])
 teste("tamanho falado", lambda ir: (_igual(I.pc.tamanho_falado(350 * 1024 ** 2), "350 megas"),
@@ -835,57 +837,57 @@ teste("tamanho falado", lambda ir: (_igual(I.pc.tamanho_falado(350 * 1024 ** 2),
 
 # ============================== MODO NOITE ==============================
 for f in ("modo noite", "modo noturno"):
-    cenario_estado(f, [(1, "íris " + f, .95)],
+    cenario_estado(f, [(1, "orion " + f, .95)],
                    ["Modo noite, Senhor. Brilho do monitor em 30 e volume em 20 por cento."], ("volume", "20"),
                    log_tem=["ddcutil setvcp 10 30"])
-cenario("modo noite (dry-run): não mexe no monitor", [(1, "íris modo noite", .95)], ["Modo noite, Senhor."], dry=True,
+cenario("modo noite (dry-run): não mexe no monitor", [(1, "orion modo noite", .95)], ["Modo noite, Senhor."], dry=True,
         saida=["[dry-run] aqui eu rodaria: ddcutil setvcp 10 30"], log_nao_tem=["ddcutil"])
-cenario("modo dia", [(1, "íris modo dia", .95)], ["Modo dia, Senhor. Brilho do monitor em 80 por cento."],
+cenario("modo dia", [(1, "orion modo dia", .95)], ["Modo dia, Senhor. Brilho do monitor em 80 por cento."],
         log_tem=["ddcutil setvcp 10 80"], log_nao_tem=["set-sink-volume"])
-cenario("brilho cinquenta", [(1, "íris brilho cinquenta", .95)], ["Brilho em 50 por cento, Senhor."],
+cenario("brilho cinquenta", [(1, "orion brilho cinquenta", .95)], ["Brilho em 50 por cento, Senhor."],
         log_tem=["ddcutil setvcp 10 50"])
-cenario("mais brilho (70 -> 90)", [(1, "íris mais brilho", .95)], ["Brilho em 90 por cento, Senhor."],
+cenario("mais brilho (70 -> 90)", [(1, "orion mais brilho", .95)], ["Brilho em 90 por cento, Senhor."],
         antes=lambda: arquivo("brilho", "70"), log_tem=["ddcutil getvcp 10", "ddcutil setvcp 10 90"])
-cenario("monitor sem DDC", [(1, "íris modo noite", .95)], ["Senhor, o monitor não aceitou mudar o brilho."],
+cenario("monitor sem DDC", [(1, "orion modo noite", .95)], ["Senhor, o monitor não aceitou mudar o brilho."],
         ambiente={"FAKE_DDC": "1"})
-cenario("sem o ddcutil: avisa, mostra o comando e ainda baixa o volume", [(1, "íris modo noite", .95)],
+cenario("sem o ddcutil: avisa, mostra o comando e ainda baixa o volume", [(1, "orion modo noite", .95)],
         ["falta o programa ddcutil"], saida=["sudo apt install ddcutil"],
         sem=["ddcutil"], depois=lambda ir: conferir_estado("volume", "20"))
 
 # =============================== MODO JOGO ===============================
 MINE = {"FAKE_FLATPAKS": "com.mojang.Minecraft"}
 for f in ("modo jogo", "vamos jogar"):
-    cenario(f"{f} -> sim: fecha VS Code e Chrome, abre o Minecraft", [(1, "íris " + f, .95), (3, "sim", 1)],
+    cenario(f"{f} -> sim: fecha VS Code e Chrome, abre o Minecraft", [(1, "orion " + f, .95), (3, "sim", 1)],
             ["Salvou tudo? Confirma, Senhor?", "Modo jogo, Senhor. Fechei o VS Code e o Chrome.",
              "Abrindo o Minecraft. Bom jogo, Senhor."], ambiente=MINE,
             log_tem=["FAKE pkill -TERM -o -x code", "FAKE pkill -TERM -o -x chrome", "flatpak run com.mojang.Minecraft"])
-cenario("modo jogo -> não: não fecha nada", [(1, "íris modo jogo", .95), (3, "não", 1)],
+cenario("modo jogo -> não: não fecha nada", [(1, "orion modo jogo", .95), (3, "não", 1)],
         ["Cancelado, Senhor. Nada foi fechado."], ambiente=MINE, log_nao_tem=["pkill", "flatpak run"])
-cenario("modo jogo (dry-run): não fecha nada", [(1, "íris modo jogo", .95), (3, "sim", 1)],
+cenario("modo jogo (dry-run): não fecha nada", [(1, "orion modo jogo", .95), (3, "sim", 1)],
         ["Simulação, Senhor. Eu fecharia o VS Code e o Chrome."], dry=True, ambiente=MINE,
         saida=["pkill -TERM -o -x chrome  (NÃO executado)"], log_nao_tem=["pkill"])
-cenario("modo jogo com nada aberto", [(1, "íris modo jogo", .95), (3, "sim", 1)],
+cenario("modo jogo com nada aberto", [(1, "orion modo jogo", .95), (3, "sim", 1)],
         ["Não tinha nada aberto para fechar."], ambiente=dict(MINE, FAKE_PKILL="1"))
-cenario("abrir maine craft: só abre", [(1, "íris abrir maine craft", .95)], ["Abrindo o Minecraft, Senhor."],
+cenario("abrir maine craft: só abre", [(1, "orion abrir maine craft", .95)], ["Abrindo o Minecraft, Senhor."],
         ambiente=MINE, log_tem=["flatpak run com.mojang.Minecraft"], log_nao_tem=["pkill"])
-cenario("sem Minecraft instalado", [(1, "íris abrir maine craft", .95)], ["Senhor, não achei o Minecraft."])
+cenario("sem Minecraft instalado", [(1, "orion abrir maine craft", .95)], ["Senhor, não achei o Minecraft."])
 
 # ============================== MODO CINEMA ==============================
 for f in ("modo cinema", "hora do filme", "vamos ver um filme"):
-    cenario(f"{f} (dry-run)", [(1, "íris " + f, .95)],
+    cenario(f"{f} (dry-run)", [(1, "orion " + f, .95)],
             ["Modo cinema, Senhor. Música pausada, só o monitor ligado e o Gocine abrindo. Bom filme."], dry=True,
             nao_falou=["Deixando só o monitor"], saida=["DRY_RUN=1: rodaria"],
             log_tem=["Player.Pause", "escolher-telas monitor DRY_RUN=1", "xdg-open https://web.gocine.app/"])
-cenario("modo cinema (normal)", [(1, "íris modo cinema", .95)], ["Bom filme."],
+cenario("modo cinema (normal)", [(1, "orion modo cinema", .95)], ["Bom filme."],
         log_tem=["escolher-telas monitor DRY_RUN=0"], log_nao_tem=["escolher-telas notebook"])
 
 # ============================ TÔ SAINDO / VOLTEI ============================
 def sai_e_volta(ir):
-    ir.ouviu([(w, .95) for w in "iris to saindo".split()])
+    ir.ouviu([(w, .95) for w in "orion to saindo".split()])
     _com("Player.Pause")
     _com("FAKE loginctl lock-session")
     hora("21/12 23:42")
-    ir.ouviu([(w, .95) for w in "iris voltei".split()])
+    ir.ouviu([(w, .95) for w in "orion voltei".split()])
     _assert(FALAS[-2] == "Bem-vindo de volta, Senhor. Você ficou fora uma hora e quarenta e dois minutos.", FALAS)
     _assert(FALAS[-1] == "Continuando a música, Senhor.", FALAS[-1])
     _com("Player.Play")
@@ -894,13 +896,13 @@ def sai_e_volta(ir):
 teste("tô saindo -> voltei: pausa, tranca, conta o tempo e solta a música", sai_e_volta,
       falou=["Até mais, Senhor. Vou trancar a tela"])
 for f in ("fui", "tchau", "estou saindo"):
-    cenario(f, [(1, "íris " + f, .95)], ["Até mais, Senhor."], log_tem=["FAKE loginctl lock-session"])
-cenario("tô saindo com a música pausada: não solta depois", [(1, "íris tô saindo", .95), (60, "íris cheguei", .95)],
+    cenario(f, [(1, "orion " + f, .95)], ["Até mais, Senhor."], log_tem=["FAKE loginctl lock-session"])
+cenario("tô saindo com a música pausada: não solta depois", [(1, "orion tô saindo", .95), (60, "orion cheguei", .95)],
         ["Bem-vindo de volta, Senhor. Você ficou fora menos de um minuto."], nao_falou=["Continuando"],
         spotify="Paused", log_nao_tem=["Player.Play"])
-cenario("tô saindo (dry-run): não tranca", [(1, "íris tô saindo", .95)], ["Até mais, Senhor."], dry=True,
+cenario("tô saindo (dry-run): não tranca", [(1, "orion tô saindo", .95)], ["Até mais, Senhor."], dry=True,
         saida=["loginctl lock-session  (NÃO executado)"], log_nao_tem=["loginctl"])
-cenario("voltei sem ter saído", [(1, "íris voltei", .95)], ["Bem-vindo, Senhor."])
+cenario("voltei sem ter saído", [(1, "orion voltei", .95)], ["Bem-vindo, Senhor."])
 
 # ================================ BOM DIA ================================
 import http.server  # noqa: E402
@@ -946,38 +948,38 @@ def clima_e_agenda(internet=True, agenda=True):
 
 
 BOM_DIA = clima_e_agenda()
-cenario("bom dia: hora, data, clima e agenda", [(1, "íris bom dia", .95)],
+cenario("bom dia: hora, data, clima e agenda", [(1, "orion bom dia", .95)],
         ["Bom dia, Senhor. São sete e quinze.", "Hoje é segunda-feira, vinte e um de dezembro.",
          "Agora em Recife faz 27 graus, parcialmente nublado. Máxima de 30 e mínima de 24, com 70 por cento de "
          "chance de chuva.", "Hoje você tem: uma lição do freeCodeCamp, aula na faculdade e prova de Banco de Dados.",
          "Tenha um ótimo dia, Senhor."], antes=lambda: (BOM_DIA(), hora("21/12 07:15")))
-cenario("bom dia sem internet e sem agenda: fala o resto", [(1, "íris bom dia", .95)],
+cenario("bom dia sem internet e sem agenda: fala o resto", [(1, "orion bom dia", .95)],
         ["Bom dia, Senhor. São sete e quinze.", "Hoje é segunda-feira"], nao_falou=["graus", "você tem"],
         antes=lambda: (clima_e_agenda(internet=False, agenda=False)(), hora("21/12 07:15")))
 cenario("boa noite (de noite): resumo de amanhã + despertador",
-        [(1, "íris me acorda às seis", .95), (3, "íris boa noite", .95)],
+        [(1, "orion me acorda às seis", .95), (3, "orion boa noite", .95)],
         ["Boa noite, Senhor. São vinte e três horas.",
          "Amanhã em Recife: ensolarado, máxima de 31 e mínima de 23 graus, sem previsão de chuva.",
          "Amanhã você tem: uma lição do freeCodeCamp e inglês.",
          "O despertador está marcado para amanhã, às seis horas.", "Descanse, Senhor."], nao_falou=["Hoje é"],
         antes=lambda: (BOM_DIA(), hora("21/12 23:00")))
-cenario("que horas são", [(1, "íris que horas são", .95)], ["São vinte e duas horas, Senhor."])
-cenario("que horas (uma hora)", [(1, "íris horas", .95)], ["É uma hora, Senhor."], antes=lambda: hora("22/12 01:00"))
-cenario("que dia é hoje", [(1, "íris que dia é hoje", .95)], ["Hoje é segunda-feira, vinte e um de dezembro, Senhor."])
-cenario("dia primeiro", [(1, "íris que dia é", .95)], ["Hoje é sexta-feira, primeiro de janeiro, Senhor."],
+cenario("que horas são", [(1, "orion que horas são", .95)], ["São vinte e duas horas, Senhor."])
+cenario("que horas (uma hora)", [(1, "orion horas", .95)], ["É uma hora, Senhor."], antes=lambda: hora("22/12 01:00"))
+cenario("que dia é hoje", [(1, "orion que dia é hoje", .95)], ["Hoje é segunda-feira, vinte e um de dezembro, Senhor."])
+cenario("dia primeiro", [(1, "orion que dia é", .95)], ["Hoje é sexta-feira, primeiro de janeiro, Senhor."],
         antes=lambda: (AGORA.__setitem__(0, datetime(2027, 1, 1, 9).timestamp())))
-cenario("previsão do tempo", [(1, "íris previsão do tempo", .95)],
+cenario("previsão do tempo", [(1, "orion previsão do tempo", .95)],
         ["Senhor, agora em Recife faz 27 graus, parcialmente nublado."], antes=BOM_DIA)
-cenario("previsão de amanhã", [(1, "íris previsão de amanhã", .95)], ["Senhor, amanhã em Recife: ensolarado"],
+cenario("previsão de amanhã", [(1, "orion previsão de amanhã", .95)], ["Senhor, amanhã em Recife: ensolarado"],
         antes=BOM_DIA)
-cenario("vai chover (de dia)", [(1, "íris vai chover", .95)],
+cenario("vai chover (de dia)", [(1, "orion vai chover", .95)],
         ["Deve chover hoje, Senhor: 70 por cento de chance. Leve o guarda-chuva."],
         antes=lambda: (BOM_DIA(), hora("21/12 10:00")))
-cenario("clima sem internet", [(1, "íris clima", .95)], ["Senhor, não consegui ver o clima agora."],
+cenario("clima sem internet", [(1, "orion clima", .95)], ["Senhor, não consegui ver o clima agora."],
         antes=clima_e_agenda(internet=False))
-cenario("agenda de amanhã", [(1, "íris agenda de amanhã", .95)],
+cenario("agenda de amanhã", [(1, "orion agenda de amanhã", .95)],
         ["Senhor, amanhã você tem: uma lição do freeCodeCamp e inglês."], antes=BOM_DIA)
-cenario("agenda sem o arquivo: explica como criar", [(1, "íris agenda", .95)], ["a sua agenda ainda não existe"],
+cenario("agenda sem o arquivo: explica como criar", [(1, "orion agenda", .95)], ["a sua agenda ainda não existe"],
         antes=clima_e_agenda(agenda=False), saida=["agenda.exemplo.json"])
 teste("o clima usa o endereço fixo e guarda a resposta 30 min", lambda ir: (
     BOM_DIA(), SiteDoClima.pedidos.clear(), I.rotina.clima_falado(), I.rotina.clima_falado(),
@@ -989,32 +991,32 @@ teste("agenda.exemplo.json é um JSON válido", lambda ir: (
 
 # =============================== CONVERSA ===============================
 def repete(ir):
-    ir.ouviu([(w, .95) for w in "iris que horas sao".split()])
-    ir.ouviu([(w, .95) for w in "iris abrir youtube".split()])  # "Não entendi" não conta
-    ir.ouviu([("iris", .95)])                                   # "Pode falar" também não
+    ir.ouviu([(w, .95) for w in "orion que horas sao".split()])
+    ir.ouviu([(w, .95) for w in "orion abrir youtube".split()])  # "Não entendi" não conta
+    ir.ouviu([("orion", .95)])                                   # "Pode falar" também não
     ir.ouviu([("repete", 1)])
     _igual(FALAS[-1], "São vinte e duas horas, Senhor.")
-    ir.ouviu([(w, .95) for w in "iris repete".split()])
+    ir.ouviu([(w, .95) for w in "orion repete".split()])
     _igual(FALAS[-1], "São vinte e duas horas, Senhor.")
 
 
 def repete_palavra(ir):
-    ir.ouviu([(w, .95) for w in "iris palavra do dia".split()])
+    ir.ouviu([(w, .95) for w in "orion palavra do dia".split()])
     antes = list(FALAS)
     FALAS.clear()
-    ir.ouviu([(w, .95) for w in "iris o que voce disse".split()])
+    ir.ouviu([(w, .95) for w in "orion o que voce disse".split()])
     _igual(FALAS, antes)
 
 
 teste("repete: a última resposta (pula 'não entendi' e 'pode falar')", repete)
 teste("repete a resposta inteira, com as partes em inglês", repete_palavra)
-cenario("obrigado", [(1, "íris obrigado", .95), (3, "íris valeu", .95)], ["Às ordens, Senhor.", "Disponha, Senhor."])
-cenario("tudo bem", [(1, "íris tudo bem", .95)], ["Tudo ótimo, Senhor. Todos os sistemas funcionando."])
-cenario("quem é você", [(1, "íris quem é você", .95)], ["Eu sou a Iris"])
-cenario("'Iris' e depois 'esquece'", [(1, "íris", .95), (3, "esquece", 1)], ["Pode falar, Senhor.", "Tudo bem, Senhor."],
+cenario("obrigado", [(1, "orion obrigado", .95), (3, "orion valeu", .95)], ["Às ordens, Senhor.", "Disponha, Senhor."])
+cenario("tudo bem", [(1, "orion tudo bem", .95)], ["Tudo ótimo, Senhor. Todos os sistemas funcionando."])
+cenario("quem é você", [(1, "orion quem é você", .95)], ["Eu sou o Orion"])
+cenario("'Orion' e depois 'esquece'", [(1, "orion", .95), (3, "esquece", 1)], ["Pode falar, Senhor.", "Tudo bem, Senhor."],
         nao_falou=["Não entendi"])
-cenario("ajuda: resumo falado e a lista toda no terminal", [(1, "íris ajuda", .95)], ["Eu sei tocar e pausar música"],
-        saida=["o que a Iris entende", '"me acorda às uma"', "modo_jogo", "tocar <playlist>"])
+cenario("ajuda: resumo falado e a lista toda no terminal", [(1, "orion ajuda", .95)], ["Eu sei tocar e pausar música"],
+        saida=["o que o Orion entende", '"me acorda às uma"', "modo_jogo", "tocar <playlist>"])
 
 # ============================ MICROFONE LIMPO ============================
 PAREC = ["parec", "--format=s16le", "--rate=16000", "--channels=1", "--latency-msec=100"]
@@ -1023,7 +1025,7 @@ LIMPO = "38\tiris-microfone\tPipeWire\tfloat32le 2ch 48000Hz\tSUSPENDED\n"
 
 
 def comando_do_microfone(fontes, base=PAREC):
-    """O comando que a Iris usaria, com estas entradas de som (None = o pactl dá erro)."""
+    """O comando que o Orion usaria, com estas entradas de som (None = o pactl dá erro)."""
     if fontes is None:
         with contextlib.suppress(FileNotFoundError):
             os.remove(os.path.join(FAKES, "fontes"))
@@ -1059,18 +1061,18 @@ class ModeloFalso:  # conhece todas as palavras
 
 
 g = frases.montar_gramatica(ModeloFalso(), PL)
-faltando = [c for c in frases.COMANDOS if c not in g or f"íris {c}" not in g]
-conferir("gramática tem todas as frases (com e sem 'íris')", [f"faltou: {faltando}"] if faltando else [])
+faltando = [c for c in frases.COMANDOS if c not in g or f"orion {c}" not in g]
+conferir("gramática tem todas as frases (com e sem 'orion')", [f"faltou: {faltando}"] if faltando else [])
 acoes = I.Iris(PL).acoes()
 sem_acao = sorted({a for a, _ in frases.COMANDOS.values()} - set(acoes))
 conferir("toda frase leva a uma ação que existe", [f"sem ação: {sem_acao}"] if sem_acao else [])
 gc = frases.gramatica_confirmacao(ModeloFalso())
-esperado = set(["íris", "iris", "[unk]"] + frases.SIM + frases.NAO + frases.ISCAS
-               + [f"{w} {r}" for w in ("íris", "iris") for r in frases.SIM + frases.NAO])
-conferir("gramática da confirmação: só sim, não, iscas e 'íris'", [] if set(gc) == esperado else [f"veio: {gc}"])
+esperado = set(["orion", "[unk]"] + frases.SIM + frases.NAO + frases.ISCAS
+               + [f"{w} {r}" for w in ("orion",) for r in frases.SIM + frases.NAO])
+conferir("gramática da confirmação: só sim, não, iscas e 'orion'", [] if set(gc) == esperado else [f"veio: {gc}"])
 iscas_que_confirmam = [i for i in frases.ISCAS if frases.resposta(frases.normalizar(i).split())]
 conferir("nenhuma isca confirma nada", [f"confirmam: {iscas_que_confirmam}"] if iscas_que_confirmam else [])
-cenario("isca na confirmação cancela ('cinco' não é 'sim')", [(1, "íris reiniciar", .95), (3, "cinco", 1)],
+cenario("isca na confirmação cancela ('cinco' não é 'sim')", [(1, "orion reiniciar", .95), (3, "cinco", 1)],
         ["Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
 # Palavras que soam como "sim" ou "não" fazem a confirmação errar: nenhuma frase pode ter elas
 PARECIDAS = {"cem", "sem", "assim", "nao e", "mao", "pao"}
@@ -1087,7 +1089,7 @@ try:
 except ImportError:
     modelo = None
 if modelo:
-    desconhecidas = [c for c in list(frases.COMANDOS) + frases.SIM + frases.NAO + frases.ISCAS
+    desconhecidas = [c for c in [frases.WAKE] + list(frases.COMANDOS) + frases.SIM + frases.NAO + frases.ISCAS
                      if any(modelo.vosk_model_find_word(p) == -1 for p in c.split())]
     conferir("o modelo Vosk conhece todas as palavras das frases",
              [f"o modelo não conhece: {desconhecidas}"] if desconhecidas else [])

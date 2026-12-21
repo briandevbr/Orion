@@ -15,7 +15,7 @@ from datetime import date
 
 import musica
 import sistema
-from ajustes import (CODE_CMD, DOTFILES, LIMITE_LEITURA, PALAVRAS, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO,
+from ajustes import (CODE_CMD, DOTFILES, LIMITE_LEITURA, NOME, PALAVRAS, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO,
                      POMODORO_FOCO, POMODORO_PAUSA, POMODORO_PAUSA_LONGA, PORTA_SERVIDOR, PROJETOS, SITE_ESTUDO)
 from relogio import extenso
 from voz import apitar, falar, falar_ingles, ler
@@ -27,7 +27,7 @@ def quantos(n, singular, plural):
 
 
 def nome_falado(nome):
-    """'organize me' -> 'Organize Me' (do jeito que a Iris fala)."""
+    """'organize me' -> 'Organize Me' (do jeito que o Orion fala)."""
     return nome.title()
 
 
@@ -68,12 +68,12 @@ def modo_estudo(playlists):
     abrir_vscode()
     sistema.abrir_site(SITE_ESTUDO, None)
     musica.tocar(playlist_estudo(playlists))
-    falar("Bons estudos, Senhor. Se quiser foco cronometrado, diga Iris, pomodoro.")
+    falar(f"Bons estudos, Senhor. Se quiser foco cronometrado, diga {NOME}, pomodoro.")
 
 
 # ------------------------------- POMODORO -------------------------------
 class Pomodoro:
-    """25 min de foco, 5 de pausa (15 depois de 4 focos), falando cada troca. Usa o relógio da Iris."""
+    """25 min de foco, 5 de pausa (15 depois de 4 focos), falando cada troca. Usa o relógio do Orion."""
 
     def __init__(self, relogio):
         self.relogio = relogio
@@ -136,7 +136,7 @@ class Pomodoro:
 
 
 # ------------------------------- PROJETOS -------------------------------
-_servidor = None  # o servidor local que a Iris abriu (só esse ela pode fechar)
+_servidor = None  # o servidor local que o Orion abriu (só esse ele pode fechar)
 
 
 def pasta_do_projeto(nome):
@@ -202,8 +202,8 @@ def abrir_codigo_iris():
 
 # ------------------------------- GIT (só lê) -------------------------------
 def repositorios():
-    """(nome falado, pasta) dos repositórios conhecidos: PROJETOS, a Iris e o dotfiles."""
-    lista = [(nome_falado(n), pasta_do_projeto(n)) for n in PROJETOS] + [("Iris", PASTA), ("dotfiles", DOTFILES)]
+    """(nome falado, pasta) dos repositórios conhecidos: PROJETOS, o Orion e o dotfiles."""
+    lista = [(nome_falado(n), pasta_do_projeto(n)) for n in PROJETOS] + [(NOME, PASTA), ("dotfiles", DOTFILES)]
     return [(n, p) for n, p in lista if os.path.isdir(os.path.join(p, ".git"))]
 
 

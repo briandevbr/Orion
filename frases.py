@@ -1,5 +1,5 @@
 """
-Frases da Iris: a lista FIXA do que ela entende.
+Frases do Orion: a lista FIXA do que ele entende.
 
 Cada frase falada vira uma ação (e às vezes um argumento). O texto reconhecido
 NUNCA vira comando de shell: ele só escolhe uma ação desta lista.
@@ -10,11 +10,19 @@ import re
 import sys
 import unicodedata
 
-from ajustes import PROJETOS  # 'abrir organize me' e os outros
+from ajustes import NOME, PROJETOS  # 'abrir organize me' e os outros
 
-WAKE = "iris"
 
-# Respostas quando a Iris pede confirmação ("Confirma, Senhor?")
+def normalizar(texto):
+    """'Orion, TOCAR Treino!' -> 'orion tocar treino' (minúsculo, sem acento, sem pontuação)."""
+    texto = unicodedata.normalize("NFD", texto.replace("[unk]", " ").lower())
+    texto = "".join(c for c in texto if unicodedata.category(c) != "Mn")
+    return " ".join(re.findall(r"[a-z0-9]+", texto))
+
+
+WAKE = normalizar(NOME)  # "orion"
+
+# Respostas quando o Orion pede confirmação ("Confirma, Senhor?")
 SIM = ["sim", "pode", "confirmo", "pode sim", "sim pode"]
 NAO = ["não", "cancela", "cancelar", "não quero"]
 # "Iscas": palavras que soam parecido com "sim". Ficam na gramática da confirmação pra absorver
@@ -82,16 +90,16 @@ _frases("quanto_falta", "quanto falta", "quanto tempo falta", "como está o pomo
 for _nome in PROJETOS:
     _frases("abrir_projeto", f"abrir {_nome}", f"abrir o {_nome}", f"abrir projeto {_nome}",
             f"abrir o projeto {_nome}", arg=_nome)
-_frases("codigo_iris", "abrir o seu código", "abrir seu código", "abrir o código da íris")
+_frases("codigo_iris", "abrir o seu código", "abrir seu código", f"abrir o código do {WAKE}")
 _frases("parar_servidor", "parar o servidor", "desligar o servidor", "fechar o servidor")
 
 _frases("status_projetos", "status dos projetos", "status do projeto", "como estão os projetos",
         "mudanças nos projetos")
 for _nome in PROJETOS:
     _frases("status_projetos", f"status do {_nome}", f"status do projeto {_nome}", arg=_nome)
-_frases("status_projetos", "status da íris", "seu status", arg="iris")
+_frases("status_projetos", f"status do {WAKE}", "seu status", arg=WAKE)
 
-# Nenhuma frase com "isso": um "Íris" dito sozinho virava "isso" (13 de 90 nas medições).
+# Nenhuma frase com "isso": com o nome antigo, um "Íris" dito sozinho virava "isso" (13 de 90 nas medições).
 for _ler in ("lê", "ler", "leia"):
     _frases("ler", f"{_ler} em inglês", arg=("en", False))
     _frases("ler", f"{_ler} em inglês devagar", arg=("en", True))
@@ -103,7 +111,7 @@ _frases("outra_palavra", "outra palavra", "mais uma palavra", "próxima palavra"
 _frases("repetir_palavra", "repete a palavra", "repetir a palavra", "repete devagar")
 
 # ------------------------------- CONVERSA -------------------------------
-_frases("obrigado", "obrigado", "obrigada", "muito obrigado", "valeu", "obrigado iris", "valeu iris")
+_frases("obrigado", "obrigado", "obrigada", "muito obrigado", "valeu", f"obrigado {WAKE}", f"valeu {WAKE}")
 _frases("repetir", "repete", "repetir", "o que você disse", "fala de novo", "fala outra vez")
 _frases("ajuda", "ajuda", "o que você faz", "o que você sabe fazer", "quais são os comandos", "comandos")
 _frases("tudo_bem", "tudo bem", "tudo bem com você", "como você está")
@@ -124,9 +132,9 @@ _frases("modo_jogo", "modo jogo", "vamos jogar", "bora jogar", "hora de jogar")
 _frases("modo_cinema", "modo cinema", "modo filme", "hora do filme", "vamos ver um filme")
 _frases("sair", "tô saindo", "estou saindo", "vou sair", "já volto", "fui", "tchau", "até mais")
 _frases("voltei", "voltei", "cheguei", "já voltei", "estou de volta", "tô de volta")
-_frases("resumo", "bom dia", "bom dia iris", arg="dia")
-_frases("resumo", "boa tarde", "boa tarde iris", arg="tarde")
-_frases("resumo", "boa noite", "boa noite iris", arg="noite")
+_frases("resumo", "bom dia", f"bom dia {WAKE}", arg="dia")
+_frases("resumo", "boa tarde", f"boa tarde {WAKE}", arg="tarde")
+_frases("resumo", "boa noite", f"boa noite {WAKE}", arg="noite")
 _frases("horas", "que horas são", "que horas", "horas", "me diz as horas")
 _frases("data", "que dia é hoje", "que dia é", "data de hoje", "qual é a data")
 _frases("clima", "clima", "como está o clima", "previsão do tempo", "como está o tempo", "qual a previsão", arg=False)
@@ -159,18 +167,11 @@ _frases("bloquear", "bloquear", "bloquear a tela", "bloquear tela", "bloquear o 
 _frases("suspender", "suspender", "suspender o computador", "suspender o pê cê", "modo suspensão")
 
 
-def normalizar(texto):
-    """'Íris, TOCAR Treino!' -> 'iris tocar treino' (minúsculo, sem acento, sem pontuação)."""
-    texto = unicodedata.normalize("NFD", texto.replace("[unk]", " ").lower())
-    texto = "".join(c for c in texto if unicodedata.category(c) != "Mn")
-    return " ".join(re.findall(r"[a-z0-9]+", texto))
-
-
 _NORMAIS = {}  # frase normalizada -> (ação, argumento); montado na primeira vez
 
 
 def interpretar(palavras, playlists):
-    """Frase normalizada (sem o 'iris') -> (ação, argumento) ou None. Lista FIXA."""
+    """Frase normalizada (sem o 'orion') -> (ação, argumento) ou None. Lista FIXA."""
     if len(_NORMAIS) != len(COMANDOS):
         _NORMAIS.clear()
         _NORMAIS.update({normalizar(c): i for c, i in COMANDOS.items()})
@@ -188,11 +189,11 @@ def resposta(palavras):
 
 
 def gramatica_confirmacao(modelo):
-    """Gramática pequena, de sim, não e iscas, usada enquanto a Iris espera a confirmação.
+    """Gramática pequena, de sim, não e iscas, usada enquanto o Orion espera a confirmação.
     Com a lista grande, um "sim" curto vira outra palavra (ex.: "cinco", de "me acorda às cinco").
     Medido com vozes de teste: 19 de 24 "sim" aceitos e 4 falsos em 51 (a gramática original: 8 e 10)."""
     conhece = lambda frase: all(modelo.vosk_model_find_word(p) != -1 for p in frase.split())
-    wakes = [w for w in ("íris", "iris") if conhece(w)]
+    wakes = [w for w in dict.fromkeys((NOME.lower(), WAKE)) if conhece(w)]
     respostas = [r for r in SIM + NAO if conhece(r)]
     iscas = [i for i in ISCAS if conhece(i)]
     return list(dict.fromkeys(wakes + respostas + [f"{w} {r}" for w in wakes for r in respostas] + iscas)) + ["[unk]"]
@@ -201,9 +202,9 @@ def gramatica_confirmacao(modelo):
 def montar_gramatica(modelo, playlists):
     """Só estas frases podem ser reconhecidas. Palavra que o modelo não conhece é avisada e tirada."""
     conhece = lambda frase: all(modelo.vosk_model_find_word(p) != -1 for p in frase.split())
-    wakes = [w for w in ("íris", "iris") if conhece(w)]
+    wakes = [w for w in dict.fromkeys((NOME.lower(), WAKE)) if conhece(w)]
     if not wakes:
-        sys.exit("✗ O modelo não conhece a palavra 'íris'. Troque o modelo ou a palavra.")
+        sys.exit(f"✗ O modelo não conhece a palavra '{NOME}'. Troque o NOME no ajustes.py.")
     comandos = list(COMANDOS)
     comandos += [f"tocar {p['nome']}" for p in playlists.values()]
     for c in comandos:

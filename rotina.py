@@ -14,7 +14,7 @@ from datetime import timedelta
 
 import musica
 import sistema
-from ajustes import AGENDA, CIDADE, CLIMA_URL, FECHAR_NO_MODO_JOGO, MINECRAFT_CMD, SITE_FILMES
+from ajustes import AGENDA, CIDADE, CLIMA_URL, FECHAR_NO_MODO_JOGO, MINECRAFT_CMD, NOME, SITE_FILMES
 from relogio import duracao_falada, extenso
 from voz import falar
 
@@ -108,7 +108,7 @@ class Ausencia:
             musica.pausar(falando=False)
         self.saiu_em = self.relogio.agora()
         falar("Até mais, Senhor. Vou trancar a tela, e o monitor apaga sozinho daqui a pouco. "
-              "Quando voltar, diga Iris, voltei.")
+              f"Quando voltar, diga {NOME}, voltei.")
         sistema.bloquear(dry_run, falando=False)
 
     def voltar(self):

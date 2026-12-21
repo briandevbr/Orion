@@ -12,7 +12,7 @@ from voz import falar
 
 CANCELOU = 77             # código que o desligar-hacker.sh devolve quando você cancela a barra
 
-# Opção de tela -> o que a Iris fala. O nome da opção é o do escolher-telas.sh.
+# Opção de tela -> o que o Orion fala. O nome da opção é o do escolher-telas.sh.
 TELAS = {
     "espelhar": "Espelhando as telas, Senhor.",
     "estender": "Estendendo as telas, Senhor.",
@@ -22,7 +22,7 @@ TELAS = {
 
 
 def abrir(cmd, pasta=None):
-    """Abre um programa em segundo plano (a Iris não espera ele fechar). None se não deu."""
+    """Abre um programa em segundo plano (o Orion não espera ele fechar). None se não deu."""
     try:
         return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, start_new_session=True, cwd=pasta)
@@ -38,7 +38,7 @@ def script_dotfiles(nome):
     return caminho if os.path.isfile(caminho) else None
 
 
-# Desligar e reiniciar: o que a Iris fala e o comando de verdade
+# Desligar e reiniciar: o que o Orion fala e o comando de verdade
 ENERGIA = {
     "desligar": {"fala": "Desligando o computador, Senhor.", "faria": "desligaria", "cmd": ["systemctl", "poweroff"]},
     "reiniciar": {"fala": "Reiniciando o computador, Senhor.", "faria": "reiniciaria", "cmd": ["systemctl", "reboot"]},

@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import time
 
-from ajustes import PLAYLISTS, SPOTIFY_CMD
+from ajustes import NOME, PLAYLISTS, SPOTIFY_CMD
 from frases import normalizar
 from voz import falar
 
@@ -271,8 +271,8 @@ def garantir_som(minimo):
 
 
 def mudo():
-    """Fala antes de silenciar: no mudo a própria Iris também fica sem voz."""
-    falar("Silenciando, Senhor. Para voltar, diga Iris, voltar o som.")
+    """Fala antes de silenciar: no mudo o próprio Orion também fica sem voz."""
+    falar(f"Silenciando, Senhor. Para voltar, diga {NOME}, voltar o som.")
     if not _pactl("set-sink-mute", SAIDA, "1")[0]:
         falar("Senhor, não consegui silenciar.")
     else:
@@ -287,8 +287,8 @@ def tirar_mudo():
         falar("Senhor, não consegui tirar do mudo.")
 
 
-# ------------------------- ABAIXAR A MÚSICA QUANDO CHAMAM A IRIS -------------------------
-PROPRIOS = {"paplay", "pw-play", "pw-cat", "aplay", "spd-say", "speech-dispatcher"}  # a voz da própria Iris
+# ------------------------- ABAIXAR A MÚSICA QUANDO CHAMAM O ORION -------------------------
+PROPRIOS = {"paplay", "pw-play", "pw-cat", "aplay", "spd-say", "speech-dispatcher"}  # a voz do próprio Orion
 
 
 def abaixar(fator):
@@ -304,7 +304,7 @@ def abaixar(fator):
         canais = [c.get("value") for c in som.get("volume", {}).values() if isinstance(c, dict)]
         if programa in PROPRIOS or som.get("corked") or som.get("mute") or not canais \
                 or not all(isinstance(v, int) for v in canais):
-            continue  # a voz da Iris, som pausado ou no mudo: deixa quieto
+            continue  # a voz do Orion, som pausado ou no mudo: deixa quieto
         if _pactl("set-sink-input-volume", str(som["index"]), *[str(int(v * fator)) for v in canais])[0]:
             abaixados.append((som["index"], canais))
     if abaixados:
@@ -313,7 +313,7 @@ def abaixar(fator):
 
 
 def devolver(abaixados):
-    """Volta cada som pro volume que ele tinha antes do 'Iris'."""
+    """Volta cada som pro volume que ele tinha antes do 'Orion'."""
     for indice, canais in abaixados:
         _pactl("set-sink-input-volume", str(indice), *map(str, canais))
     if abaixados:

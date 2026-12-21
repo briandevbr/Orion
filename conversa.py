@@ -5,12 +5,13 @@ Conversa: obrigado, repete, ajuda, "tudo bem?", "quem é você?" e "esquece".
 import itertools
 
 import voz
+from ajustes import NOME
 from voz import falar, falar_ingles
 
 _de_nada = itertools.cycle(["Às ordens, Senhor.", "Disponha, Senhor.", "Sempre às ordens, Senhor.",
                             "Por nada, Senhor."])
 
-# O que a Iris conta no "ajuda" (a lista completa vai pro terminal)
+# O que o Orion conta no "ajuda" (a lista completa vai pro terminal)
 RESUMO_AJUDA = ("Eu sei tocar e pausar música, pular, mudar o volume, dizer que música é, "
                 "despertar você, modo estudo, pomodoro, abrir o OrganizeMe, status dos projetos, "
                 "ler em inglês, palavra do dia, como está o PC, print, bloquear, suspender, reiniciar, faxina, "
@@ -26,7 +27,7 @@ def tudo_bem():
 
 
 def quem_sou():
-    falar("Eu sou a Iris, sua assistente de voz. Eu rodo inteira aqui no seu computador, "
+    falar(f"Eu sou o {NOME}, seu assistente de voz. Eu rodo inteiro aqui no seu computador, "
           "e nada do que você fala sai daqui, Senhor.")
 
 
@@ -51,7 +52,7 @@ def ajuda(comandos):
     por_acao = {}
     for frase, (acao, _) in comandos.items():
         por_acao.setdefault(acao, []).append(frase)
-    print("📖 o que a Iris entende (sempre com 'Iris' antes):")
+    print(f"📖 o que o {NOME} entende (sempre com '{NOME}' antes):")
     for acao, frases in por_acao.items():
         exemplo = ", ".join(f'"{f}"' for f in frases[:6]) + (f" (+{len(frases) - 6})" if len(frases) > 6 else "")
         print(f"   {acao:<22} {exemplo}")
