@@ -28,8 +28,26 @@ def _frases(acao, *frases, arg=None):
 # ------------------------------- MÚSICA -------------------------------
 _frases("pausar", "pausar")
 _frases("continuar", "continuar")
+_frases("proxima", "próxima", "próxima música", "pular", "pular música", "pular essa", "passar música",
+        "avançar música")
+_frases("anterior", "voltar", "voltar música", "voltar a música", "música anterior", "anterior")
 _frases("que_musica", "que música é essa", "qual é essa música", "qual música é essa", "qual é a música",
         "que música está tocando", "o que está tocando", "nome da música", "que música é")
+
+# -------------------------------- VOLUME --------------------------------
+VOLUMES = {"dez": 10, "vinte": 20, "trinta": 30, "quarenta": 40, "cinquenta": 50, "sessenta": 60,
+           "setenta": 70, "oitenta": 80, "noventa": 90, "cem": 100}
+for _nome, _n in VOLUMES.items():
+    _frases("volume", f"volume {_nome}", f"volume em {_nome}", f"volume {_nome} por cento", arg=_n)
+_frases("volume", "volume máximo", "volume no máximo", arg=100)
+_frases("volume", "volume mínimo", "volume no mínimo", arg=10)
+_frases("volume_passo", "aumentar o volume", "aumentar volume", "aumenta o volume", "subir o volume",
+        "sobe o volume", "mais alto", "mais volume", arg=10)
+_frases("volume_passo", "diminuir o volume", "diminuir volume", "diminui o volume", "abaixar o volume",
+        "abaixa o volume", "mais baixo", "menos volume", arg=-10)
+_frases("qual_volume", "qual é o volume", "qual o volume", "que volume é esse")
+_frases("mudo", "mudo", "ficar mudo", "modo mudo", "silêncio", "silenciar")
+_frases("tirar_mudo", "tirar do mudo", "voltar o som", "ligar o som", "som de volta")
 
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")
@@ -51,12 +69,17 @@ def normalizar(texto):
     return " ".join(re.findall(r"[a-z0-9]+", texto))
 
 
+_NORMAIS = {}  # frase normalizada -> (ação, argumento); montado na primeira vez
+
+
 def interpretar(palavras, playlists):
     """Frase normalizada (sem o 'iris') -> (ação, argumento) ou None. Lista FIXA."""
+    if len(_NORMAIS) != len(COMANDOS):
+        _NORMAIS.clear()
+        _NORMAIS.update({normalizar(c): i for c, i in COMANDOS.items()})
     frase = " ".join(palavras)
-    for comando, intencao in COMANDOS.items():
-        if frase == normalizar(comando):
-            return intencao
+    if frase in _NORMAIS:
+        return _NORMAIS[frase]
     if palavras[:1] == ["tocar"] and " ".join(palavras[1:]) in playlists:
         return ("tocar", " ".join(palavras[1:]))
     return None

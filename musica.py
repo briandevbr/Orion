@@ -166,6 +166,25 @@ def que_musica():
         falar(f"A música pausada é {_nome_da_musica(info)}, Senhor.")
 
 
+def _no_spotify(metodo, fala):
+    """Manda um comando pro Spotify (Next, Previous...) e avisa."""
+    if not spotify_aberto():
+        falar("O Spotify está fechado, Senhor.")
+        return False
+    _player(metodo)
+    print(f"⏭ {metodo}")
+    falar(fala)
+    return True
+
+
+def proxima():
+    _no_spotify("Next", "Próxima música, Senhor.")
+
+
+def anterior():
+    _no_spotify("Previous", "Voltando a música, Senhor.")
+
+
 def continuar():
     if spotify_aberto():
         falar("Continuando a música, Senhor.")            # fala antes de soltar a música
@@ -173,3 +192,84 @@ def continuar():
         print("▶ continuando")
     else:
         falar("O Spotify está fechado, Senhor.")
+
+
+# ------------------------------ VOLUME (o som do PC todo) ------------------------------
+SAIDA = "@DEFAULT_SINK@"  # a saída de som padrão (fone, caixa ou monitor)
+
+
+def _pactl(*args):
+    """pactl em inglês (LC_ALL=C), pra dar pra ler a resposta. Devolve (deu_certo, texto)."""
+    try:
+        r = subprocess.run(["pactl", *args], capture_output=True, text=True, timeout=3,
+                           env=dict(os.environ, LC_ALL="C"))
+        return r.returncode == 0, r.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False, ""
+
+
+def volume_atual():
+    ok, out = _pactl("get-sink-volume", SAIDA)
+    m = re.search(r"(\d+)%", out) if ok else None
+    return int(m.group(1)) if m else None
+
+
+def no_mudo():
+    ok, out = _pactl("get-sink-mute", SAIDA)
+    return ok and "yes" in out
+
+
+def _mudar_volume(porcento):
+    porcento = max(0, min(100, porcento))
+    ok = _pactl("set-sink-volume", SAIDA, f"{porcento}%")[0]
+    if ok:
+        _pactl("set-sink-mute", SAIDA, "0")  # mudar o volume também tira do mudo
+        print(f"🔉 volume: {porcento}%")
+    return porcento if ok else None
+
+
+def volume(porcento):
+    """'Volume trinta' -> 30%."""
+    if _mudar_volume(porcento) is None:
+        falar("Senhor, não consegui mudar o volume.")
+    elif porcento >= 100:
+        falar("Volume no máximo, Senhor.")
+    else:
+        falar(f"Volume em {porcento} por cento, Senhor.")
+
+
+def volume_passo(passo):
+    """'Aumentar o volume' (+10) e 'diminuir o volume' (-10)."""
+    atual = volume_atual()
+    novo = None if atual is None else _mudar_volume(atual + passo)
+    if novo is None:
+        falar("Senhor, não consegui mudar o volume.")
+    else:
+        falar(f"Volume em {novo} por cento, Senhor.")
+
+
+def qual_volume():
+    atual = volume_atual()
+    if atual is None:
+        falar("Senhor, não consegui ler o volume.")
+    elif no_mudo():
+        falar(f"O som está no mudo, Senhor. O volume é {atual} por cento.")
+    else:
+        falar(f"O volume está em {atual} por cento, Senhor.")
+
+
+def mudo():
+    """Fala antes de silenciar: no mudo a própria Iris também fica sem voz."""
+    falar("Silenciando, Senhor. Para voltar, diga Iris, voltar o som.")
+    if not _pactl("set-sink-mute", SAIDA, "1")[0]:
+        falar("Senhor, não consegui silenciar.")
+    else:
+        print("🔇 mudo")
+
+
+def tirar_mudo():
+    if _pactl("set-sink-mute", SAIDA, "0")[0]:
+        print("🔊 som de volta")
+        falar("Som de volta, Senhor.")
+    else:
+        falar("Senhor, não consegui tirar do mudo.")

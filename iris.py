@@ -5,6 +5,9 @@ Iris — assistente de voz LOCAL.
 Fale sempre "Iris" antes do comando:
   "Iris, tocar <nome>"            -> toca a playlist <nome> do playlists.json
   "Iris, pausar" / "Iris, continuar"
+  "Iris, que música é essa?"      -> fala o nome da música e do artista
+  "Iris, próxima" / "Iris, voltar"
+  "Iris, volume trinta"           -> 30% ("aumentar o volume", "diminuir o volume", "mudo", "voltar o som")
   "Iris, desligar o computador"   -> pergunta "Confirma?" e espera "sim" ou "não" (10 s).
                                      No "sim", abre a barra DESLIGANDO do Super+End (dotfiles)
   "Iris, espelhar tela"           -> telas, pelo mesmo script do Super+P (dotfiles).
@@ -94,6 +97,13 @@ class Iris:
             "pausar": lambda arg: musica.pausar(),
             "continuar": lambda arg: musica.continuar(),
             "que_musica": lambda arg: musica.que_musica(),
+            "proxima": lambda arg: musica.proxima(),
+            "anterior": lambda arg: musica.anterior(),
+            "volume": lambda arg: musica.volume(arg),
+            "volume_passo": lambda arg: musica.volume_passo(arg),
+            "qual_volume": lambda arg: musica.qual_volume(),
+            "mudo": lambda arg: musica.mudo(),
+            "tirar_mudo": lambda arg: musica.tirar_mudo(),
             "telas": lambda arg: sistema.mudar_telas(arg, self.dry_run),
             "filmes": lambda arg: sistema.abrir_filmes(),
             "desligar": lambda arg: sistema.desligar(self.dry_run),

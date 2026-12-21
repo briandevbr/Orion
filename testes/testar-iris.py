@@ -67,6 +67,9 @@ def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_t
     time.sleep(0.05)  # deixa terminar o que ficou em segundo plano no cenário anterior
     arquivo("log", "")
     arquivo("spotify", spotify)
+    arquivo("volume", "50")
+    arquivo("mudo", "no")
+    arquivo("sink-inputs.json", "[]")
     FALAS.clear()
     velho = {k: os.environ.get(k) for k in (ambiente or {})}
     os.environ.update(ambiente or {})
@@ -116,6 +119,57 @@ cenario("que música é essa (pausada)", [(1, "íris qual é a música", .95)],
         ["A música pausada é Tempo Perdido, de Legião Urbana, Senhor."], spotify="Paused")
 cenario("que música é essa (Spotify fechado)", [(1, "íris que música é essa", .95)],
         ["O Spotify está fechado, Senhor."], spotify="fechado")
+
+cenario("próxima", [(1, "íris próxima", .95)], ["Próxima música, Senhor."], log_tem=["Player.Next"])
+cenario("pular música", [(1, "íris pular música", .95)], ["Próxima música, Senhor."], log_tem=["Player.Next"])
+cenario("voltar", [(1, "íris voltar", .95)], ["Voltando a música, Senhor."], log_tem=["Player.Previous"])
+cenario("próxima com o Spotify fechado", [(1, "íris próxima", .95)], ["O Spotify está fechado, Senhor."],
+        spotify="fechado", log_nao_tem=["Player.Next"])
+
+# =============================== VOLUME ===============================
+def volume_e(n):
+    return lambda ir: conferir_estado("volume", str(n))
+
+
+def conferir_estado(nome, esperado):
+    with open(os.path.join(FAKES, nome), encoding="utf-8") as f:
+        valor = f.read().strip()
+    if valor != esperado:
+        raise AssertionError(f"{nome}: esperava {esperado!r}, ficou {valor!r}")
+
+
+def cenario_estado(nome, falas, falou, estado, **kw):
+    """Igual ao cenario(), e no fim confere um arquivo de estado do programa falso (volume, mudo...)."""
+    erro = []
+
+    def depois(ir):
+        try:
+            conferir_estado(*estado)
+        except AssertionError as e:
+            erro.append(str(e))
+    cenario(nome, falas, falou, depois=depois, **kw)
+    if erro:
+        resultados[-1] = (nome, erro)
+        print(f"     ❌ {erro[0]}")
+
+
+cenario_estado("volume trinta", [(1, "íris volume trinta", .95)], ["Volume em 30 por cento, Senhor."], ("volume", "30"))
+cenario_estado("volume em oitenta por cento", [(1, "íris volume oitenta por cento", .95)],
+               ["Volume em 80 por cento, Senhor."], ("volume", "80"))
+cenario_estado("volume máximo", [(1, "íris volume no máximo", .95)], ["Volume no máximo, Senhor."], ("volume", "100"))
+cenario_estado("aumentar o volume (+10)", [(1, "íris aumentar o volume", .95)], ["Volume em 60 por cento, Senhor."],
+               ("volume", "60"))
+cenario_estado("mais baixo (-10)", [(1, "íris mais baixo", .95)], ["Volume em 40 por cento, Senhor."], ("volume", "40"))
+cenario_estado("aumentar não passa de 100", [(1, "íris mais alto", .95)], ["Volume em 100 por cento, Senhor."],
+               ("volume", "100"), antes=lambda: arquivo("volume", "95"))
+cenario("qual é o volume", [(1, "íris qual é o volume", .95)], ["O volume está em 50 por cento, Senhor."])
+cenario_estado("mudo: fala antes e silencia", [(1, "íris mudo", .95)], ["Silenciando, Senhor."], ("mudo", "yes"))
+cenario_estado("voltar o som", [(1, "íris voltar o som", .95)], ["Som de volta, Senhor."], ("mudo", "no"),
+               antes=lambda: arquivo("mudo", "yes"))
+cenario_estado("volume tira do mudo", [(1, "íris volume vinte", .95)], ["Volume em 20 por cento, Senhor."],
+               ("mudo", "no"), antes=lambda: arquivo("mudo", "yes"))
+cenario("sem pactl: avisa", [(1, "íris volume trinta", .95)], ["Senhor, não consegui mudar o volume."],
+        ambiente={"PATH": "/usr/bin:/bin"})
 
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
