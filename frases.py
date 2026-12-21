@@ -113,6 +113,9 @@ _frases("print", "print", "tirar print", "tirar um print", "tira um print", "tir
         "print da tela", "captura de tela")
 _frases("desligar", "desligar o computador", "desligar computador", "desligar o pê cê")
 _frases("reiniciar", "reiniciar", "reiniciar o computador", "reiniciar computador", "reiniciar o pê cê")
+_frases("bloquear", "bloquear", "bloquear a tela", "bloquear tela", "bloquear o computador", "bloquear o pê cê",
+        "travar a tela")
+_frases("suspender", "suspender", "suspender o computador", "suspender o pê cê", "modo suspensão")
 
 
 def normalizar(texto):

@@ -1,11 +1,12 @@
 """
-Sistema: desligar, reiniciar e telas (pelos scripts do dotfiles) e abrir sites.
+Sistema: desligar, reiniciar, bloquear, suspender, telas (pelos scripts do dotfiles) e abrir sites.
 """
 
 import os
 import shutil
 import subprocess
 
+import musica
 from ajustes import DOTFILES, SITE_FILMES
 from voz import falar
 
@@ -85,6 +86,40 @@ def desligar(dry_run):
 
 def reiniciar(dry_run):
     com_barra("reiniciar", dry_run)
+
+
+def _rodar(cmd):
+    try:
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def bloquear(dry_run, falando=True):
+    """Tranca a tela (a mesma tela de senha do COSMIC). Não fecha nada."""
+    if dry_run:
+        print("🧪 [dry-run] aqui eu rodaria: loginctl lock-session  (NÃO executado)")
+        falar("Simulação, Senhor. Eu bloquearia a tela agora.")
+        return True
+    if falando:
+        falar("Bloqueando a tela, Senhor.")
+    ok = _rodar(["loginctl", "lock-session"]) or _rodar(["loginctl", "lock-sessions"])
+    print(f"🔒 bloquear: {'ok' if ok else 'falhou'}")
+    if not ok:
+        falar("Senhor, não consegui bloquear a tela.")
+    return ok
+
+
+def suspender(dry_run):
+    """Pausa a música e suspende (o PC dorme; a tecla ou o mouse acordam)."""
+    if dry_run:
+        print("🧪 [dry-run] aqui eu rodaria: systemctl suspend  (NÃO executado)")
+        falar("Simulação, Senhor. Eu suspenderia agora.")
+        return
+    musica.pausar(falando=False)
+    falar("Suspendendo, Senhor. Até já.")
+    if not _rodar(["systemctl", "suspend"]):
+        falar("Senhor, não consegui suspender.")
 
 
 def mudar_telas(opcao, dry_run):

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# FALSO: NÃO bloqueia nada; só anota (sai com $FAKE_LOGINCTL, 0 = deu certo).
+echo "FAKE loginctl $*" >> "${IRIS_FAKES:?}/log"
+exit "${FAKE_LOGINCTL:-0}"

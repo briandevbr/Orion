@@ -13,6 +13,8 @@ Fale sempre "Iris" antes do comando:
   "Iris, desligar o computador"   -> pergunta "Confirma?" e espera "sim" ou "não" (10 s).
                                      No "sim", abre a barra DESLIGANDO do Super+End (dotfiles)
   "Iris, reiniciar"               -> igual: pergunta, e no "sim" abre a mesma barra com systemctl reboot
+  "Iris, bloquear"                -> tranca a tela na hora
+  "Iris, suspender"               -> pergunta, e no "sim" pausa a música e suspende
   "Iris, espelhar tela"           -> telas, pelo mesmo script do Super+P (dotfiles).
   "Iris, estender tela"              Também vale "espelhar as telas" e "estender as telas"
   "Iris, só notebook"
@@ -86,6 +88,7 @@ from voz import apitar, falar  # noqa: E402
 CONFIRMAR = {
     "desligar": ("Desligar o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado."),
     "reiniciar": ("Reiniciar o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado."),
+    "suspender": ("Suspender o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado."),
 }
 
 
@@ -138,6 +141,8 @@ class Iris:
             "filmes": lambda arg: sistema.abrir_filmes(),
             "desligar": lambda arg: sistema.desligar(self.dry_run),
             "reiniciar": lambda arg: sistema.reiniciar(self.dry_run),
+            "bloquear": lambda arg: sistema.bloquear(self.dry_run),
+            "suspender": lambda arg: sistema.suspender(self.dry_run),
             "como_esta_pc": lambda arg: pc.como_esta(),
             "print": lambda arg: pc.tirar_print(),
             "despertador": lambda arg: self.marcar_despertador(*arg),

@@ -705,6 +705,21 @@ cenario("reiniciar sem o dotfiles (dry-run): só simula", [(1, "íris reiniciar"
         log_nao_tem=["systemctl"], antes=lambda: setattr(I.sistema, "DOTFILES", "/nao/existe"),
         depois=lambda ir: setattr(I.sistema, "DOTFILES", DOTFILES_TESTE))
 
+# ========================== BLOQUEAR E SUSPENDER ==========================
+for f in ("bloquear", "bloquear a tela", "travar a tela"):
+    cenario(f, [(1, "íris " + f, .95)], ["Bloqueando a tela, Senhor."], log_tem=["FAKE loginctl lock-session"])
+cenario("bloquear (dry-run): não bloqueia", [(1, "íris bloquear", .95)], ["Simulação, Senhor. Eu bloquearia a tela agora."],
+        dry=True, log_nao_tem=["loginctl"])
+cenario("bloquear que falhou", [(1, "íris bloquear", .95)], ["Senhor, não consegui bloquear a tela."],
+        ambiente={"FAKE_LOGINCTL": "1"}, log_tem=["lock-sessions"])
+cenario("suspender -> sim: pausa e suspende", [(1, "íris suspender", .95), (3, "sim", 1)],
+        ["Suspender o computador. Confirma, Senhor?", "Suspendendo, Senhor. Até já."],
+        log_tem=["Player.Pause", "FAKE systemctl suspend"])
+cenario("suspender -> não", [(1, "íris suspender o computador", .95), (3, "não", 1)],
+        ["Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["systemctl", "Pause"])
+cenario("suspender (dry-run)", [(1, "íris suspender", .95), (3, "pode", 1)], ["Simulação, Senhor. Eu suspenderia agora."],
+        dry=True, log_nao_tem=["systemctl"])
+
 # =============================== GRAMÁTICA ===============================
 class ModeloFalso:  # conhece todas as palavras
     def vosk_model_find_word(self, palavra):
