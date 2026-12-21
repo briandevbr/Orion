@@ -256,6 +256,8 @@ def iris_sozinha(ir):
     ir.ouviu([("iris", .95)])
     ir.som_de_volta(fim_da_conversa=True)
     assert DEVOLVE not in log(), "devolveu o volume antes do comando"
+    ir.t = 2
+    ir.passou_tempo()  # silêncio depois do "Iris": ela fala "Pode falar"
     ir.parcial(PARCIAL)
     assert log().count("set-sink-input-volume 42") == 1, "abaixou duas vezes"
     ir.t = 3
@@ -521,12 +523,13 @@ teste("frase do status com branch e commits", lambda ir: _igual(
     "Iris, na branch jarvis: um arquivo mudado e três commits para enviar."))
 
 TEXTO_EN = "Hello, Senhor. This is a test."
-for f in ("lê em inglês", "ler isso em inglês", "leia em inglês"):
+for f in ("lê em inglês", "ler em inglês", "leia em inglês"):
     cenario(f, [(1, "íris " + f, .95)], ["[en] Hello, Senhor. This is a test."],
             antes=lambda: arquivo("copiado", TEXTO_EN))
 cenario("lê em inglês devagar", [(1, "íris lê em inglês devagar", .95)], ["[en devagar] Hello"],
         antes=lambda: arquivo("copiado", TEXTO_EN))
-cenario("lê isso (português)", [(1, "íris lê isso", .95)], ["Olá, mundo."], antes=lambda: arquivo("copiado", "Olá,\n mundo."))
+cenario("lê o texto (português)", [(1, "íris lê o texto", .95)], ["Olá, mundo."],
+        antes=lambda: arquivo("copiado", "Olá,\n mundo."))
 cenario("nada copiado", [(1, "íris lê em inglês", .95)], ["Senhor, não tem texto copiado."],
         antes=lambda: arquivo("copiado", "  \n"))
 cenario("texto grande: lê só o começo", [(1, "íris lê em inglês", .95)], ["O texto é grande, Senhor."],
@@ -678,7 +681,69 @@ cenario("confiança baixa: ignora", [(1, "íris pausar", .5)], nao_falou=["Senho
 cenario("frase fora da lista", [(1, "íris abrir youtube", .95)], ["Não entendi, Senhor."], log_nao_tem=["xdg-open"])
 cenario("'Iris' sozinha e depois o comando", [(1, "íris", .95), (3, "pausar", 1)],
         ["Pode falar, Senhor.", "Música pausada, Senhor."])
-cenario("'Iris' sozinha e silêncio", [(1, "íris", .95), (7, None, 0)], ["Pode falar, Senhor.", "Não ouvi o comando, Senhor."])
+cenario("'Iris' sozinha e silêncio", [(1, "íris", .95), (2, None, 0), (8, None, 0)],
+        ["Pode falar, Senhor.", "Não ouvi o comando, Senhor."])
+
+
+def continuou_falando(ir):
+    """'Iris' [pausinha] 'pausar': o Vosk fecha o 'Iris' sozinho, mas você já está falando o comando."""
+    ir.t = 1.0
+    ir.ouviu([("iris", .9)])
+    ir.t = 1.4
+    ir.passou_tempo()
+    ir.parcial('{"partial": "pausa"}')  # você continuou falando
+    ir.t = 2.0
+    ir.passou_tempo()  # passou o tempo do "Pode falar": não fala, porque você está falando
+    ir.t = 2.3
+    ir.ouviu([("pausar", 1)])
+
+
+def pausa_longa(ir):
+    ir.t = 1.0
+    ir.ouviu([("iris", .9)])
+    ir.t = 1.5
+    ir.passou_tempo()
+    assert not FALAS, f"falou cedo demais: {FALAS}"
+    ir.t = 1.9
+    ir.passou_tempo()
+
+
+teste("'Iris' e o comando logo depois: não interrompe nem perde o comando", continuou_falando,
+      falou=["Música pausada, Senhor."], nao_falou=["Pode falar"], log_tem=["Player.Pause"])
+teste("'Iris' e silêncio: pede o comando depois de 0,8 s", pausa_longa, falou=["Pode falar, Senhor."])
+teste("'Iris' fraco + comando bem ouvido: executa", lambda ir: ir.ouviu([("iris", .5), ("pausar", .95)]),
+      falou=["Música pausada, Senhor."], log_tem=["Player.Pause"])
+teste("'Iris' fraco + comando de várias palavras: executa",
+      lambda ir: ir.ouviu([("iris", .45), ("que", .9), ("horas", 1), ("sao", .85)]), falou=["Senhor"])
+teste("'Iris' fraco + comando duvidoso: ignora", lambda ir: ir.ouviu([("iris", .5), ("pausar", .6)]),
+      nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
+teste("'Iris' fraco sozinho: ignora", lambda ir: ir.ouviu([("iris", .5)]), nao_falou=["Senhor"])
+teste("'Iris' muito fraco + comando: ignora", lambda ir: ir.ouviu([("iris", .3), ("pausar", 1)]),
+      nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
+
+
+def fraco_e_pausa(ir, depois, frase, conf=1.0):
+    ir.t = 1.0
+    ir.ouviu([("iris", .58)])
+    ir.t = 1.0 + depois
+    ir.passou_tempo()
+    ir.ouviu([(p, conf) for p in frase.split()])
+
+
+teste("'Iris' fraco [pausa] comando claro: executa", lambda ir: fraco_e_pausa(ir, 1.5, "pausar"),
+      falou=["Música pausada, Senhor."], log_tem=["Player.Pause"])
+teste("'Iris' fraco [pausa] comando duvidoso: ignora", lambda ir: fraco_e_pausa(ir, 1.5, "pausar", .6),
+      nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
+teste("'Iris' fraco [pausa longa] comando: ignora", lambda ir: fraco_e_pausa(ir, 4.0, "pausar"),
+      nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
+teste("'Iris' fraco: só vale pra fala seguinte",
+      lambda ir: (fraco_e_pausa(ir, 1.0, "valeu", .3), setattr(ir, "t", 2.5), ir.ouviu([("pausar", 1)])),
+      nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
+teste("'Iris' fraco [pausa] desligar: ainda pede confirmação",
+      lambda ir: fraco_e_pausa(ir, 1.5, "desligar o computador"), falou=["Confirma, Senhor?"],
+      log_nao_tem=["desligar-hacker", "systemctl"])
+teste("'Iris' fraco + frase que não é comando: ignora", lambda ir: ir.ouviu([("iris", .5), ("vamos", 1)]),
+      nao_falou=["Senhor"])
 
 # =============================== DESLIGAR ===============================
 cenario("desligar -> não", [(1, "íris desligar o computador", .95), (3, "não", 1)],
@@ -1010,6 +1075,8 @@ cenario("isca na confirmação cancela ('cinco' não é 'sim')", [(1, "íris rei
 # Palavras que soam como "sim" ou "não" fazem a confirmação errar: nenhuma frase pode ter elas
 PARECIDAS = {"cem", "sem", "assim", "nao e", "mao", "pao"}
 perigosas = sorted({p for c in frases.COMANDOS for p in frases.normalizar(c).split() if p in PARECIDAS})
+com_isso = [c for c in frases.COMANDOS if "isso" in c.split()]
+conferir("nenhuma frase com 'isso' (roubava o 'Íris' dito sozinho)", [f"tem: {com_isso}"] if com_isso else [])
 conferir("nenhuma palavra parecida com 'sim' na gramática", [f"tem: {perigosas}"] if perigosas else [])
 
 modelo_dir = os.path.join(os.path.dirname(AQUI), "modelo")

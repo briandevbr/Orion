@@ -10,7 +10,7 @@
 
 [![Status](https://img.shields.io/badge/status-em%20evolu%C3%A7%C3%A3o-orange?style=flat-square)](#️-comandos-de-voz)
 [![Áudio](https://img.shields.io/badge/%C3%A1udio-100%25%20local-2F81F7?style=flat-square)](#-segurança)
-[![Testes](https://img.shields.io/badge/testes-191%20passando-3FB950?style=flat-square)](#-testes)
+[![Testes](https://img.shields.io/badge/testes-205%20passando-3FB950?style=flat-square)](#-testes)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-yellow?style=flat-square)](./LICENSE)
 
 `Python · Vosk offline + voz Kokoro + Spotify via D-Bus · MIT`
@@ -149,7 +149,7 @@ Na hora marcada, ela toca a playlist (`PLAYLIST_DESPERTADOR`, ou a primeira do `
 | "parar o servidor" | Desliga o servidor que ela subiu |
 | "abrir o seu código" | Abre o código da própria Iris no VS Code |
 | "status dos projetos" / "status do organize me", "status da íris" | Lê o git em voz alta: branch, arquivos mudados e commits por enviar ou baixar. Só lê, nunca muda nada |
-| "lê em inglês" / "lê em inglês devagar", "lê isso" | Lê o texto que você copiou (Ctrl + C), com a voz em inglês ou em português |
+| "lê em inglês" / "lê em inglês devagar", "lê o texto" | Lê o texto que você copiou (Ctrl + C), com a voz em inglês ou em português |
 | "palavra do dia" · "outra palavra" · "repete devagar" | Ensina uma palavra em inglês com significado e exemplo |
 
 Os projetos ficam no `PROJETOS` do `ajustes.py`: cada nome novo vira um "abrir {nome}" e um "status do {nome}".
@@ -191,7 +191,7 @@ Os projetos ficam no `PROJETOS` do `ajustes.py`: cada nome novo vira um "abrir {
 | "repete" / "fala de novo" | Repete a última resposta |
 | "ajuda" / "o que você sabe fazer?" | Fala um resumo e mostra a lista completa no terminal |
 | "tudo bem?" · "quem é você?" · "esquece" | Responde ou deixa pra lá |
-| "Iris" (sozinho) | Responde "Pode falar, Senhor." e espera o comando por 5 s |
+| "Iris" (sozinho) | Se você não continuar falando em 0,8 s, responde "Pode falar, Senhor." e espera o comando por 5 s |
 | "Iris" + algo fora da lista | Não executa nada: responde "Não entendi." |
 
 **Confirmação:** depois do "Confirma, Senhor?", diga **"pode"**, **"confirmo"** ou **"sim"** em até 10 s. "Não", "cancela", qualquer outra coisa ou silêncio cancelam. O "sim" é curto e às vezes não é reconhecido: "pode" e "confirmo" são os mais garantidos.
@@ -205,7 +205,7 @@ Os projetos ficam no `PROJETOS` do `ajustes.py`: cada nome novo vira um "abrir {
 ```mermaid
 flowchart LR
   A["Microfone<br/>parec ou arecord · 16 kHz"] --> B["Vosk offline<br/>só as frases da lista"]
-  B --> C{"Íris é a 1ª palavra<br/>com confiança ≥ 0,70?"}
+  B --> C{"Íris é a 1ª palavra?<br/>confiança ≥ 0,70, ou ≥ 0,40<br/>com um comando claro"}
   C -->|sim| D["Lista fixa<br/>~900 frases → 56 ações"]
   C -->|não| F["Ignora em silêncio"]
   D --> G{"Ação perigosa?"}
@@ -224,7 +224,9 @@ flowchart LR
 
 **Reconhecer:** o Vosk recebe a lista de frases possíveis (os comandos com e sem "Íris" na frente) e só pode responder uma delas. Falando livre, o modelo pequeno de português erra cerca de 1 em cada 3 palavras no teste do Common Voice, segundo a [página de modelos do Vosk](https://alphacephei.com/vosk/models); presa à lista, ele só precisa escolher entre frases conhecidas. Enquanto espera um "sim", ela troca pra uma gramática pequena, só de sim, não e algumas "iscas" (palavras parecidas com "sim", como "assim" e "cinco", que só cancelam). Com a lista grande, um "sim" curto virava "cinco" ou "saindo".
 
-**Ativar:** "Íris" precisa ser a **primeira** palavra reconhecida da fala e ter confiança de pelo menos `CONFIANCA_MINIMA`: em "pausar, Íris", por exemplo, nada acontece.
+**Ativar:** "Íris" precisa ser a **primeira** palavra reconhecida da fala: em "pausar, Íris", por exemplo, nada acontece. Com confiança de pelo menos `CONFIANCA_MINIMA` (0,70), ela ativa direto. Um "Íris" mais fraco (a partir de 0,40) também vale quando o resto é um comando completo da lista, com cada palavra bem ouvida (0,80), na mesma fala ou na fala seguinte, até 3 s depois (quando você dá uma pausa depois do "Iris"). Medido com 960 falas sintéticas em 5 vozes, isso subiu os acertos de 61% pra 83% sem ruído e de 35% pra 80% com ruído leve, sem nenhum disparo falso a mais em 150 frases comuns.
+
+**Não atropelar:** depois de um "Íris" sozinho, ela espera 0,8 s antes do "Pode falar, Senhor.". Se você já está falando o comando, ela não interrompe e não joga fora o que você disse.
 
 **Executar:** o resto da frase vai pra função `interpretar()`, que compara com a lista fixa e devolve uma ação ou nada. Cada ação chama o seu módulo: o Spotify recebe `OpenUri`, `Play`, `Pause`, `Next` e `Previous` pelo [MPRIS](https://specifications.freedesktop.org/mpris-spec/latest/), o volume vai pelo `pactl` e os programas abrem com uma lista fixa de argumentos.
 
@@ -279,7 +281,7 @@ stateDiagram-v2
 |---|---|---|
 | Nada | O áudio não chega | Voltar pro passo 1 |
 | `[unk]` | Ouviu som, mas a frase não bate com a lista | Falar uma frase da lista ("tocar", não "toca") |
-| `iris(0.55) ...` sem `→ ATIVARIA` | Entendeu "Íris", mas a confiança ficou abaixo do mínimo | Baixar o `CONFIANCA_MINIMA` |
+| `iris(0.55) ...` sem `→ ATIVARIA` | Entendeu "Íris", mas fraco, e o resto não foi um comando claro | Falar o comando inteiro de uma vez ou baixar o `CONFIANCA_MINIMA` |
 | `→ ATIVARIA` quando você falou outra palavra ("Eris", "ir") | Falso disparo | Subir o `CONFIANCA_MINIMA` |
 | A confirmação cancela mesmo dizendo "sim" | O "sim" curto não foi reconhecido | Responder "pode" ou "confirmo" |
 
@@ -288,6 +290,8 @@ stateDiagram-v2
 | Ajuste | Padrão | Pra que serve |
 |---|---|---|
 | `CONFIANCA_MINIMA` | `0.70` | Confiança mínima do "Íris" (0 a 1) |
+| `CONFIANCA_COM_COMANDO` · `CONFIANCA_DO_COMANDO` | `0.40` · `0.80` | "Íris" mais fraco que ainda vale, se o comando vier claro (cada palavra com pelo menos 0,80) |
+| `JANELA_IRIS_FRACO` · `ESPERA_CONTINUAR` | `3.0` · `0.8` | Até quando o comando pode vir depois de um "Íris" fraco · quanto ela espera antes do "Pode falar" |
 | `ESPERA_COMANDO` | `5.0` | Segundos esperando o comando depois de um "Iris" sozinho |
 | `ESPERA_CONFIRMA` | `10.0` | Segundos pra responder na confirmação |
 | `MICROFONE_LIMPO` | `"iris-microfone"` | Entrada do filtro de ruído e eco do PipeWire; se ela não existir, a Iris usa o microfone padrão |
@@ -413,7 +417,7 @@ Iniciada pelo login, sem terminal, a Iris escreve tudo no `iris.log`. Pra parar:
 bash testes/rodar-testes.sh
 ```
 
-São 191 testes que rodam em menos de um minuto e não mexem no PC. O `rodar-testes.sh` fecha o `PATH` dos testes: só entram os programas falsos de `testes/falsos/bin` e alguns básicos (`bash`, `git`, `cat`...). O `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros falsos só anotam o que receberam, e nada instalado no seu PC (Minecraft, Spotify, `wl-paste`) é chamado. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
+São 205 testes que rodam em menos de um minuto e não mexem no PC. O `rodar-testes.sh` fecha o `PATH` dos testes: só entram os programas falsos de `testes/falsos/bin` e alguns básicos (`bash`, `git`, `cat`...). O `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros falsos só anotam o que receberam, e nada instalado no seu PC (Minecraft, Spotify, `wl-paste`) é chamado. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
 
 ---
 

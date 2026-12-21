@@ -26,7 +26,7 @@ Fale sempre "Iris" antes do comando:
   "Iris, abrir organize me"       -> VS Code na pasta + servidor local + navegador (PROJETOS no ajustes.py)
   "Iris, status dos projetos"     -> arquivos mudados e commits pra enviar (só LÊ o git, nunca muda nada)
   "Iris, lê em inglês"            -> lê o texto copiado (Ctrl+C) com voz em inglês ("lê em inglês devagar",
-                                     "lê isso" em português)
+                                     "lê o texto" em português)
   "Iris, palavra do dia"          -> uma palavra em inglês da sua lista (palavras.json), com exemplo
                                      ("outra palavra", "repete a palavra")
   "Iris, como tá o pê cê"         -> processador, temperatura, memória, disco e há quanto tempo está ligado
@@ -98,8 +98,9 @@ import relogio  # noqa: E402
 import rotina  # noqa: E402
 import sistema  # noqa: E402
 import voz  # noqa: E402
-from ajustes import (ABAIXAR_MUSICA, BLOCO, CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA,  # noqa: E402
-                     FATOR_ABAIXAR, LOG, MICROFONE_LIMPO, MODELO, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
+from ajustes import (ABAIXAR_MUSICA, BLOCO, CONFIANCA_COM_COMANDO, CONFIANCA_DO_COMANDO,  # noqa: E402
+                     CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA, ESPERA_CONTINUAR, FATOR_ABAIXAR,
+                     JANELA_IRIS_FRACO, LOG, MICROFONE_LIMPO, MODELO, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
                      VOLUME_DESPERTADOR)
 from frases import (COMANDOS, WAKE, gramatica_confirmacao, interpretar, montar_gramatica, normalizar,  # noqa: E402
                     resposta)
@@ -139,6 +140,9 @@ class Iris:
         self.estado = "parado"
         self.pendente = None              # (ação, argumento) esperando o "sim"
         self.prazo = 0.0
+        self.avisar_em = None             # quando falar "Pode falar" depois de um "Iris" sozinho
+        self.continuou = False            # você continuou falando depois do "Iris": ela não interrompe
+        self.talvez_ate = None            # ouviu um "Iris" fraco sozinho: um comando claro até aqui vale
         self.t = 0.0                      # tempo de áudio já ouvido (s)
         self.falas = self.ativacoes = 0
         self.abaixados = []               # sons abaixados enquanto ela ouve (ver ABAIXAR_MUSICA)
@@ -216,8 +220,27 @@ class Iris:
         self.limpar_audio()
 
     def _ativa(self, itens):
-        """'Iris' precisa ser a PRIMEIRA palavra e ter confiança suficiente."""
-        return bool(itens) and itens[0][0] == WAKE and itens[0][1] >= CONFIANCA_MINIMA
+        """'Iris' precisa ser a PRIMEIRA palavra e ter confiança suficiente. Um 'Iris' mais fraco
+        (CONFIANCA_COM_COMANDO) também vale se o resto for um comando completo da lista, bem ouvido."""
+        if not itens or itens[0][0] != WAKE:
+            return False
+        if itens[0][1] >= CONFIANCA_MINIMA:
+            return True
+        return itens[0][1] >= CONFIANCA_COM_COMANDO and self._comando_claro(itens[1:])
+
+    def _comando_claro(self, itens):
+        """Um comando completo da lista, com cada palavra bem ouvida (CONFIANCA_DO_COMANDO)."""
+        return (bool(itens) and min(c for _, c in itens) >= CONFIANCA_DO_COMANDO
+                and interpretar([p for p, _ in itens], self.playlists) is not None)
+
+    def _depois_de_iris_fraco(self, itens):
+        """'Iris' [pausa] 'pausar', com o 'Iris' fraco: o comando claro que vem logo depois vale.
+        Ao mesmo tempo, guarda se ESTA fala é um 'Iris' fraco sozinho (pra próxima)."""
+        vale = (self.talvez_ate is not None and self.t <= self.talvez_ate and itens[0][0] != WAKE
+                and self._comando_claro(itens))
+        fraco = len(itens) == 1 and itens[0][0] == WAKE and CONFIANCA_COM_COMANDO <= itens[0][1] < CONFIANCA_MINIMA
+        self.talvez_ate = self.t + JANELA_IRIS_FRACO if fraco else None
+        return vale
 
     def ouviu(self, itens):
         palavras = [p for p, _ in itens]
@@ -225,7 +248,7 @@ class Iris:
             return
         if self.so_ouvir:
             self.falas += 1
-            ativa = self._ativa(itens)
+            ativa = self._depois_de_iris_fraco(itens) or self._ativa(itens)
             self.ativacoes += ativa
             confs = " ".join(f"{p}({c:.2f})" for p, c in itens)
             print(f"[{self.t:7.1f}s] {confs:<45} {'→ ATIVARIA' if ativa else '  -'}   "
@@ -255,14 +278,19 @@ class Iris:
             return
 
         # estado "parado": sem "Iris" no começo, ignora em silêncio
+        if self._depois_de_iris_fraco(itens):
+            print(f"👂 'Iris' fraco e, logo depois, um comando claro: {' '.join(palavras)}")
+            self.executar(palavras)
+            return
         if not self._ativa(itens):
             return
         resto = palavras[1:]
         if not resto:
             print("👂 ouvi 'Iris', pode falar...")
             self.estado = "esperando"
-            self._falar("Pode falar, Senhor.", lembrar_fala=False)
-            self.prazo = self.t + ESPERA_COMANDO
+            self.continuou = False
+            self.avisar_em = self.t + ESPERA_CONTINUAR  # o "Pode falar" só sai se você não continuar falando
+            self.prazo = self.avisar_em + ESPERA_COMANDO
             return
         self.executar(resto)
 
@@ -288,6 +316,11 @@ class Iris:
         self.acoes()[acao](arg)
 
     def passou_tempo(self):
+        if self.estado == "esperando" and self.avisar_em is not None and self.t >= self.avisar_em:
+            self.avisar_em = None
+            if not self.continuou:  # silêncio depois do "Iris": aí sim ela pede o comando
+                self._falar("Pode falar, Senhor.", lembrar_fala=False)
+                self.prazo = self.t + ESPERA_COMANDO
         if self.estado == "esperando" and self.t > self.prazo:
             self.estado = "parado"
             print("⌛ nenhum comando depois do 'Iris'")
@@ -419,14 +452,17 @@ class Iris:
 
     # ---------- abaixar a música assim que ouve "Iris" (antes mesmo de você terminar a frase) ----------
     def parcial(self, js):
-        """Resultado parcial do Vosk. Se começa com 'Iris', abaixa o que está tocando."""
-        if not ABAIXAR_MUSICA or self.so_ouvir or self.abaixados or self.estado != "parado":
-            return
+        """Resultado parcial do Vosk. Se começa com 'Iris', abaixa o que está tocando.
+        Depois de um 'Iris' sozinho, qualquer fala nova quer dizer que você continuou: ela não interrompe."""
         try:
-            texto = json.loads(js).get("partial", "")
+            texto = normalizar(json.loads(js).get("partial", ""))
         except ValueError:
             return
-        if normalizar(texto).split()[:1] == [WAKE]:
+        if self.estado == "esperando" and texto:
+            self.continuou = True
+        if not ABAIXAR_MUSICA or self.so_ouvir or self.abaixados or self.estado != "parado":
+            return
+        if texto.split()[:1] == [WAKE]:
             self.abaixados = musica.abaixar(FATOR_ABAIXAR)
             self.abaixou_em = self.t
 

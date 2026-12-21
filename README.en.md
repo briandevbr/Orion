@@ -10,7 +10,7 @@
 
 [![Status](https://img.shields.io/badge/status-evolving-orange?style=flat-square)](#️-voice-commands)
 [![Audio](https://img.shields.io/badge/audio-100%25%20local-2F81F7?style=flat-square)](#-security)
-[![Tests](https://img.shields.io/badge/tests-191%20passing-3FB950?style=flat-square)](#-tests)
+[![Tests](https://img.shields.io/badge/tests-205%20passing-3FB950?style=flat-square)](#-tests)
 [![License](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](./LICENSE)
 
 `Python · offline Vosk + Kokoro voice + Spotify via D-Bus · MIT`
@@ -152,7 +152,7 @@ At the set time, it plays the playlist (`PLAYLIST_DESPERTADOR`, or the first one
 | "parar o servidor" (stop the server) | Stops the server it started |
 | "abrir o seu código" (open your code) | Opens Iris's own code in VS Code |
 | "status dos projetos" (projects status) / "status do organize me", "status da íris" | Reads git out loud: branch, changed files and commits to push or pull. Read-only, never changes anything |
-| "lê em inglês" (read in English) / "lê em inglês devagar" (slowly), "lê isso" (read this) | Reads the text you copied (Ctrl + C), with the English or the Portuguese voice |
+| "lê em inglês" (read in English) / "lê em inglês devagar" (slowly), "lê o texto" (read the text) | Reads the text you copied (Ctrl + C), with the English or the Portuguese voice |
 | "palavra do dia" (word of the day) · "outra palavra" (another word) · "repete devagar" (say it slowly) | Teaches an English word with its meaning and an example |
 
 Projects live in `PROJETOS` in `ajustes.py`: each new name becomes an "abrir {name}" and a "status do {name}".
@@ -194,7 +194,7 @@ Projects live in `PROJETOS` in `ajustes.py`: each new name becomes an "abrir {na
 | "repete" (say it again) / "fala de novo" | Repeats the last answer |
 | "ajuda" (help) / "o que você sabe fazer?" | Says a summary and prints the full list in the terminal |
 | "tudo bem?" (how are you?) · "quem é você?" (who are you?) · "esquece" (never mind) | Answers or drops it |
-| "Iris" (on its own) | Answers "Pode falar, Senhor." ("Go ahead, Sir.") and waits 5 s for the command |
+| "Iris" (on its own) | If you don't keep talking within 0.8 s, answers "Pode falar, Senhor." ("Go ahead, Sir.") and waits 5 s for the command |
 | "Iris" + something not on the list | Runs nothing: answers "Não entendi." ("I didn't understand.") |
 
 **Confirmation:** after "Confirma, Senhor?" ("Confirm, Sir?"), say **"pode"** (go ahead), **"confirmo"** (I confirm) or **"sim"** (yes) within 10 s. "Não" (no), "cancela" (cancel), anything else or silence cancels. "Sim" is short and sometimes isn't recognized: "pode" and "confirmo" are the most reliable.
@@ -208,7 +208,7 @@ Projects live in `PROJETOS` in `ajustes.py`: each new name becomes an "abrir {na
 ```mermaid
 flowchart LR
   A["Microphone<br/>parec or arecord · 16 kHz"] --> B["Offline Vosk<br/>only the listed phrases"]
-  B --> C{"Is Íris the 1st word<br/>with confidence ≥ 0.70?"}
+  B --> C{"Is Íris the 1st word?<br/>confidence ≥ 0.70, or ≥ 0.40<br/>with a clear command"}
   C -->|yes| D["Fixed list<br/>~900 phrases → 56 actions"]
   C -->|no| F["Silently ignored"]
   D --> G{"Risky action?"}
@@ -227,7 +227,9 @@ flowchart LR
 
 **Recognizing:** Vosk gets the list of possible phrases (the commands with and without "Íris" in front) and can only answer with one of them. In free speech, the small Portuguese model gets about 1 in 3 words wrong on the Common Voice test, according to the [Vosk models page](https://alphacephei.com/vosk/models); tied to the list, it only has to pick among known phrases. While waiting for a "sim", it switches to a small grammar with only yes, no and a few "decoys" (words that sound like "sim", such as "assim" and "cinco", which only cancel). With the big list, a short "sim" used to come out as "cinco" (five) or "saindo" (leaving).
 
-**Waking up:** "Íris" must be the **first** recognized word of the utterance and have at least `CONFIANCA_MINIMA` confidence: in "pausar, Íris", for example, nothing happens.
+**Waking up:** "Íris" must be the **first** recognized word of the utterance: in "pausar, Íris", for example, nothing happens. With at least `CONFIANCA_MINIMA` (0.70) confidence, it wakes right away. A weaker "Íris" (from 0.40) also counts when the rest is a complete command from the list, with every word clearly heard (0.80), in the same utterance or in the next one, up to 3 s later (when you pause after "Iris"). Measured on 960 synthetic utterances in 5 voices, this raised the hit rate from 61% to 83% without noise and from 35% to 80% with light noise, with no extra false wake-up on 150 ordinary sentences.
+
+**Not talking over you:** after a lone "Íris", it waits 0.8 s before "Pode falar, Senhor.". If you're already saying the command, it doesn't interrupt and doesn't throw away what you said.
 
 **Running:** the rest of the sentence goes to the `interpretar()` function, which compares it against the fixed list and returns an action or nothing. Each action calls its module: Spotify gets `OpenUri`, `Play`, `Pause`, `Next` and `Previous` over [MPRIS](https://specifications.freedesktop.org/mpris-spec/latest/), volume goes through `pactl` and programs open with a fixed list of arguments.
 
@@ -282,7 +284,7 @@ stateDiagram-v2
 |---|---|---|
 | Nothing | Audio isn't arriving | Go back to step 1 |
 | `[unk]` | It heard sound, but the phrase doesn't match the list | Say a listed phrase ("tocar", not "toca") |
-| `iris(0.55) ...` without `→ ATIVARIA` | It understood "Íris", but confidence was below the minimum | Lower `CONFIANCA_MINIMA` |
+| `iris(0.55) ...` without `→ ATIVARIA` | It understood "Íris", but weakly, and the rest wasn't a clear command | Say the whole command in one go or lower `CONFIANCA_MINIMA` |
 | `→ ATIVARIA` when you said another word ("Eris", "ir") | False wake-up | Raise `CONFIANCA_MINIMA` |
 | Confirmation cancels even when you say "sim" | The short "sim" wasn't recognized | Answer "pode" or "confirmo" |
 
@@ -291,6 +293,8 @@ stateDiagram-v2
 | Setting | Default | What it's for |
 |---|---|---|
 | `CONFIANCA_MINIMA` | `0.70` | Minimum confidence for "Íris" (0 to 1) |
+| `CONFIANCA_COM_COMANDO` · `CONFIANCA_DO_COMANDO` | `0.40` · `0.80` | Weaker "Íris" that still counts, if the command comes through clearly (each word at least 0.80) |
+| `JANELA_IRIS_FRACO` · `ESPERA_CONTINUAR` | `3.0` · `0.8` | How long the command may come after a weak "Íris" · how long it waits before "Pode falar" |
 | `ESPERA_COMANDO` | `5.0` | Seconds waiting for the command after a lone "Iris" |
 | `ESPERA_CONFIRMA` | `10.0` | Seconds to answer a confirmation |
 | `MICROFONE_LIMPO` | `"iris-microfone"` | PipeWire noise and echo filter input; if it doesn't exist, Iris uses the default microphone |
@@ -416,7 +420,7 @@ When started by login, with no terminal, Iris writes everything to `iris.log`. T
 bash testes/rodar-testes.sh
 ```
 
-191 tests that run in under a minute and don't touch the PC. `rodar-testes.sh` closes the tests' `PATH`: only the fake programs from `testes/falsos/bin` and a few basics (`bash`, `git`, `cat`...) get in. The fake `systemctl`, `pactl`, `dbus-send` (Spotify), `ddcutil` and the others only record what they received, and nothing installed on your PC (Minecraft, Spotify, `wl-paste`) is ever called. A fake clock tests the alarm and the pomodoro without waiting, and a fake local server answers in place of wttr.in. At the end, the test checks that the Vosk model knows every word in the phrases and that the voice produces audio.
+205 tests that run in under a minute and don't touch the PC. `rodar-testes.sh` closes the tests' `PATH`: only the fake programs from `testes/falsos/bin` and a few basics (`bash`, `git`, `cat`...) get in. The fake `systemctl`, `pactl`, `dbus-send` (Spotify), `ddcutil` and the others only record what they received, and nothing installed on your PC (Minecraft, Spotify, `wl-paste`) is ever called. A fake clock tests the alarm and the pomodoro without waiting, and a fake local server answers in place of wttr.in. At the end, the test checks that the Vosk model knows every word in the phrases and that the voice produces audio.
 
 ---
 

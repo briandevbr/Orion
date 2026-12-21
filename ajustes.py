@@ -15,6 +15,12 @@ KOKORO = os.path.join(PASTA, "kokoro")  # kokoro-v1.0.int8.onnx e voices-v1.0.bi
 # ---------------------------- RECONHECIMENTO ----------------------------
 USAR_GRAMATICA = True     # True = só reconhece as frases da lista (mais leve e erra menos)
 CONFIANCA_MINIMA = 0.70   # confiança mínima (0 a 1) da palavra "Iris" pra ativar
+CONFIANCA_COM_COMANDO = 0.40  # um "Iris" mais fraco também vale se o resto for um comando completo da lista,
+CONFIANCA_DO_COMANDO = 0.80   # com cada palavra do comando ouvida com pelo menos esta confiança
+JANELA_IRIS_FRACO = 3.0   # "Iris" fraco sozinho (pausa depois dele): um comando claro em até 3 s ainda vale
+# Depois de um "Iris" sozinho, espera isto antes do "Pode falar": se você já estiver falando o comando,
+# ela não interrompe (e não joga fora o que você disse)
+ESPERA_CONTINUAR = 0.8
 ESPERA_COMANDO = 5.0      # segundos esperando o comando depois de um "Iris" sozinho
 ESPERA_CONFIRMA = 10.0    # segundos esperando "sim" ou "não" nos comandos que pedem confirmação
 MICROFONE_LIMPO = "iris-microfone"  # entrada do filtro do PipeWire (sem ruído e sem eco). Sem ela, o padrão

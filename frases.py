@@ -91,10 +91,11 @@ for _nome in PROJETOS:
     _frases("status_projetos", f"status do {_nome}", f"status do projeto {_nome}", arg=_nome)
 _frases("status_projetos", "status da íris", "seu status", arg="iris")
 
+# Nenhuma frase com "isso": um "Íris" dito sozinho virava "isso" (13 de 90 nas medições).
 for _ler in ("lê", "ler", "leia"):
-    _frases("ler", f"{_ler} em inglês", f"{_ler} isso em inglês", arg=("en", False))
-    _frases("ler", f"{_ler} em inglês devagar", f"{_ler} isso em inglês devagar", arg=("en", True))
-    _frases("ler", f"{_ler} isso", f"{_ler} em português", f"{_ler} o texto", arg=("pt", False))
+    _frases("ler", f"{_ler} em inglês", arg=("en", False))
+    _frases("ler", f"{_ler} em inglês devagar", arg=("en", True))
+    _frases("ler", f"{_ler} em português", f"{_ler} o texto", arg=("pt", False))
 
 _frases("palavra_do_dia", "palavra do dia", "qual é a palavra do dia", "palavra em inglês",
         "uma palavra em inglês")
@@ -103,11 +104,11 @@ _frases("repetir_palavra", "repete a palavra", "repetir a palavra", "repete deva
 
 # ------------------------------- CONVERSA -------------------------------
 _frases("obrigado", "obrigado", "obrigada", "muito obrigado", "valeu", "obrigado iris", "valeu iris")
-_frases("repetir", "repete", "repete isso", "repetir", "o que você disse", "fala de novo", "fala outra vez")
+_frases("repetir", "repete", "repetir", "o que você disse", "fala de novo", "fala outra vez")
 _frases("ajuda", "ajuda", "o que você faz", "o que você sabe fazer", "quais são os comandos", "comandos")
 _frases("tudo_bem", "tudo bem", "tudo bem com você", "como você está")
 _frases("quem_sou", "quem é você", "qual é o seu nome", "qual o seu nome")
-_frases("esquece", "esquece", "esquece isso", "deixa pra lá", "nada")
+_frases("esquece", "esquece", "deixa pra lá", "nada")
 
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")
