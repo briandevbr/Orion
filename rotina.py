@@ -5,8 +5,9 @@ Rotina: modo jogo, modo cinema, "tô saindo" e "bom dia" (horas, clima e agenda)
 import shutil
 import subprocess
 
+import musica
 import sistema
-from ajustes import FECHAR_NO_MODO_JOGO, MINECRAFT_CMD
+from ajustes import FECHAR_NO_MODO_JOGO, MINECRAFT_CMD, SITE_FILMES
 from voz import falar
 
 
@@ -72,3 +73,12 @@ def modo_jogo(dry_run):
         falar("Modo jogo, Senhor. Não tinha nada aberto para fechar.")
     if abrir_minecraft(falando=False):
         falar("Abrindo o Minecraft. Bom jogo, Senhor.")
+
+
+# ------------------------------ MODO CINEMA ------------------------------
+def modo_cinema(dry_run):
+    """Pausa a música, deixa só o monitor (Super+P) e abre o site de filmes."""
+    musica.pausar(falando=False)
+    falar("Modo cinema, Senhor. Música pausada, só o monitor ligado e o Gocine abrindo. Bom filme.")
+    sistema.mudar_telas("monitor", dry_run, falando=False)
+    sistema.abrir_site(SITE_FILMES, None)

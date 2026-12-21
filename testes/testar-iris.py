@@ -795,6 +795,15 @@ cenario("abrir maine craft: só abre", [(1, "íris abrir maine craft", .95)], ["
         ambiente=MINE, log_tem=["flatpak run com.mojang.Minecraft"], log_nao_tem=["pkill"])
 cenario("sem Minecraft instalado", [(1, "íris abrir maine craft", .95)], ["Senhor, não achei o Minecraft."])
 
+# ============================== MODO CINEMA ==============================
+for f in ("modo cinema", "hora do filme", "vamos ver um filme"):
+    cenario(f"{f} (dry-run)", [(1, "íris " + f, .95)],
+            ["Modo cinema, Senhor. Música pausada, só o monitor ligado e o Gocine abrindo. Bom filme."], dry=True,
+            nao_falou=["Deixando só o monitor"], saida=["DRY_RUN=1: rodaria"],
+            log_tem=["Player.Pause", "escolher-telas monitor DRY_RUN=1", "xdg-open https://web.gocine.app/"])
+cenario("modo cinema (normal)", [(1, "íris modo cinema", .95)], ["Bom filme."],
+        log_tem=["escolher-telas monitor DRY_RUN=0"], log_nao_tem=["escolher-telas notebook"])
+
 # =============================== GRAMÁTICA ===============================
 class ModeloFalso:  # conhece todas as palavras
     def vosk_model_find_word(self, palavra):

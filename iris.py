@@ -37,6 +37,7 @@ Fale sempre "Iris" antes do comando:
                                      ("modo dia", "brilho cinquenta", "mais brilho", "menos brilho")
   "Iris, modo jogo"               -> pergunta, e no "sim" fecha o VS Code e o Chrome e abre o Minecraft
                                      ("vamos jogar"; "abrir maine craft" só abre o jogo)
+  "Iris, modo cinema"             -> pausa a música, deixa só o monitor e abre o Gocine ("hora do filme")
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -161,6 +162,7 @@ class Iris:
             "modo_noite": lambda arg: pc.modo_noite(self.dry_run),
             "modo_jogo": lambda arg: rotina.modo_jogo(self.dry_run),
             "minecraft": lambda arg: rotina.abrir_minecraft(),
+            "modo_cinema": lambda arg: rotina.modo_cinema(self.dry_run),
             "modo_dia": lambda arg: pc.modo_dia(self.dry_run),
             "brilho": lambda arg: pc.brilho(arg, self.dry_run),
             "brilho_passo": lambda arg: pc.brilho_passo(arg, self.dry_run),

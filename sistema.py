@@ -122,14 +122,15 @@ def suspender(dry_run):
         falar("Senhor, não consegui suspender.")
 
 
-def mudar_telas(opcao, dry_run):
+def mudar_telas(opcao, dry_run, falando=True):
     """Espelhar, estender, só notebook ou só monitor, com o mesmo script do Super+P."""
     script = script_dotfiles("escolher-telas.sh")
     if not script:
         print(f"⚠ não achei o escolher-telas.sh em {DOTFILES}")
         falar("Senhor, não achei o script de telas do dotfiles.")
         return
-    falar(TELAS[opcao])
+    if falando:
+        falar(TELAS[opcao])
     env = dict(os.environ, DRY_RUN="1") if dry_run else None
     try:
         r = subprocess.run(["bash", script, opcao], env=env, capture_output=True, text=True, timeout=60)
