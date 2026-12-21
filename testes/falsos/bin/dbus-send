@@ -6,6 +6,32 @@ echo "dbus-send ${*: -2}" >> "$F/log"
 case "$*" in
     *NameHasOwner*) if [ "$E" = fechado ]; then echo '   boolean false'; else echo '   boolean true'; fi ;;
     *PlaybackStatus*) [ "$E" = fechado ] && exit 1; echo "   variant       string \"$E\"" ;;
+    *Metadata*)
+        [ "$E" = fechado ] && exit 1
+        cat << 'META'
+method return time=1766300000.000000 sender=:1.42 -> destination=:1.99 serial=8 reply_serial=2
+   variant       array [
+         dict entry(
+            string "mpris:trackid"
+            variant                string "/com/spotify/track/0000000000000000000000"
+         )
+         dict entry(
+            string "xesam:artist"
+            variant                array [
+                  string "Legião Urbana"
+               ]
+         )
+         dict entry(
+            string "xesam:title"
+            variant                string "Tempo Perdido"
+         )
+         dict entry(
+            string "xesam:album"
+            variant                string "Dois"
+         )
+      ]
+META
+        ;;
     *Player.Pause*) [ "$E" = fechado ] && exit 1; echo Paused > "$F/spotify" ;;
     *Player.Play* | *OpenUri*) [ "$E" = fechado ] && exit 1; echo Playing > "$F/spotify" ;;
 esac

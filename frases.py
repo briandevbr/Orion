@@ -28,6 +28,8 @@ def _frases(acao, *frases, arg=None):
 # ------------------------------- MÚSICA -------------------------------
 _frases("pausar", "pausar")
 _frases("continuar", "continuar")
+_frases("que_musica", "que música é essa", "qual é essa música", "qual música é essa", "qual é a música",
+        "que música está tocando", "o que está tocando", "nome da música", "que música é")
 
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")

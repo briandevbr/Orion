@@ -110,6 +110,13 @@ cenario("pausar com o Spotify fechado", [(1, "íris pausar", .95)], ["O Spotify 
 cenario("continuar", [(1, "íris continuar", .95)], ["Continuando a música, Senhor."], spotify="Paused",
         log_tem=["Player.Play"])
 
+for f in ("que música é essa", "o que está tocando", "nome da música"):
+    cenario(f, [(1, "íris " + f, .95)], ["Está tocando Tempo Perdido, de Legião Urbana, Senhor."], log_tem=["Metadata"])
+cenario("que música é essa (pausada)", [(1, "íris qual é a música", .95)],
+        ["A música pausada é Tempo Perdido, de Legião Urbana, Senhor."], spotify="Paused")
+cenario("que música é essa (Spotify fechado)", [(1, "íris que música é essa", .95)],
+        ["O Spotify está fechado, Senhor."], spotify="fechado")
+
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
     cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])

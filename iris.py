@@ -93,6 +93,7 @@ class Iris:
             "tocar": lambda arg: musica.tocar(self.playlists[arg]),
             "pausar": lambda arg: musica.pausar(),
             "continuar": lambda arg: musica.continuar(),
+            "que_musica": lambda arg: musica.que_musica(),
             "telas": lambda arg: sistema.mudar_telas(arg, self.dry_run),
             "filmes": lambda arg: sistema.abrir_filmes(),
             "desligar": lambda arg: sistema.desligar(self.dry_run),
@@ -160,7 +161,7 @@ class Iris:
             self._falar("Não entendi, Senhor.")
             return
         acao, arg = intencao
-        print(f"🎯 comando: {acao}{' ' + arg if arg else ''}")
+        print(f"🎯 comando: {acao}{f' {arg}' if arg else ''}")
         if acao in CONFIRMAR:
             self.estado = "confirmando"
             self.pendente = (acao, arg)

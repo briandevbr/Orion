@@ -129,6 +129,43 @@ def pausar(falando=True):
             falar("O Spotify está fechado, Senhor.")
 
 
+def _musica_atual():
+    """(título, artistas) da música do Spotify, lidos do Metadata do MPRIS. None se não deu."""
+    titulo, artistas, campo = None, [], None
+    for linha in _propriedade("Metadata").splitlines():
+        m = re.search(r'string "(.*)"', linha)
+        if 'string "xesam:' in linha:
+            campo = m.group(1)
+        elif "]" in linha and campo == "xesam:artist":
+            campo = None
+        elif m and campo == "xesam:title":
+            titulo, campo = m.group(1), None
+        elif m and campo == "xesam:artist":
+            artistas.append(m.group(1))
+    return (titulo, artistas) if titulo else None
+
+
+def _nome_da_musica(info):
+    titulo, artistas = info
+    return f"{titulo}, de {' e '.join(artistas)}" if artistas else titulo
+
+
+def que_musica():
+    """'Que música é essa?': fala o nome da música e do artista."""
+    if not spotify_aberto():
+        falar("O Spotify está fechado, Senhor.")
+        return
+    info = _musica_atual()
+    if not info:
+        falar("Senhor, não consegui ver o nome da música.")
+        return
+    print(f"🎵 {_nome_da_musica(info)}")
+    if status_spotify() == "Playing":
+        falar(f"Está tocando {_nome_da_musica(info)}, Senhor.")
+    else:
+        falar(f"A música pausada é {_nome_da_musica(info)}, Senhor.")
+
+
 def continuar():
     if spotify_aberto():
         falar("Continuando a música, Senhor.")            # fala antes de soltar a música
