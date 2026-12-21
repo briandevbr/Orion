@@ -720,6 +720,42 @@ cenario("suspender -> não", [(1, "íris suspender o computador", .95), (3, "nã
 cenario("suspender (dry-run)", [(1, "íris suspender", .95), (3, "pode", 1)], ["Simulação, Senhor. Eu suspenderia agora."],
         dry=True, log_nao_tem=["systemctl"])
 
+# ================================ FAXINA ================================
+def esperar_faxina(ir):
+    if I.pc._faxina:
+        I.pc._faxina.join(5)
+    ir.relogio_bate()
+
+
+def liberou(n_bytes):
+    valores = iter([10 * 1024 ** 3, 10 * 1024 ** 3 + n_bytes])
+    return lambda: setattr(I.pc, "disco_livre_bytes", lambda: next(valores))
+
+
+DISCO_DE_VERDADE = I.pc.disco_livre_bytes
+
+
+def disco_de_verdade(ir):
+    esperar_faxina(ir)
+    I.pc.disco_livre_bytes = DISCO_DE_VERDADE
+
+
+for f in ("faxina", "fazer uma faxina", "limpar o computador"):
+    cenario(f"{f} -> sim: clean no terminal e fala quanto liberou", [(1, "íris " + f, .95), (3, "sim", 1)],
+            ["Faxina no sistema", "Confirma, Senhor?", "Abrindo a faxina no terminal, Senhor.",
+             "Faxina terminada, Senhor. Liberou 1,2 gigas."], antes=liberou(int(1.2 * 1024 ** 3)),
+            depois=disco_de_verdade,
+            log_tem=["cosmic-term --no-daemon -e bash -ic clean; echo; read -rp 'Pronto. Aperte Enter para fechar. '"])
+cenario("faxina que não liberou nada", [(1, "íris faxina", .95), (3, "sim", 1)],
+        ["Faxina terminada, Senhor. O sistema já estava limpo."], antes=liberou(0), depois=disco_de_verdade)
+cenario("faxina -> não", [(1, "íris faxina", .95), (3, "não", 1)], ["Cancelado, Senhor. Nada foi apagado."],
+        log_nao_tem=["cosmic-term"])
+cenario("faxina (dry-run): clean -n, só simula", [(1, "íris faxina", .95), (3, "sim", 1)],
+        ["Simulação da faxina, Senhor.", "A simulação da faxina terminou, Senhor. Nada foi apagado."], dry=True,
+        depois=esperar_faxina, log_tem=["bash -ic clean -n;"])
+teste("tamanho falado", lambda ir: (_igual(I.pc.tamanho_falado(350 * 1024 ** 2), "350 megas"),
+                                    _igual(I.pc.tamanho_falado(3 * 1024 ** 3), "3 gigas")))
+
 # =============================== GRAMÁTICA ===============================
 class ModeloFalso:  # conhece todas as palavras
     def vosk_model_find_word(self, palavra):

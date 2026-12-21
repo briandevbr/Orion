@@ -1,11 +1,12 @@
 """
-PC: como está o computador (só LÊ o /proc e o /sys do Linux) e print da tela.
+PC: como está o computador (só LÊ o /proc e o /sys do Linux), print da tela e faxina.
 """
 
 import glob
 import os
 import shutil
 import subprocess
+import threading
 import time
 
 from voz import falar
@@ -188,3 +189,61 @@ def tirar_print():
         ok = False
     print(f"📸 {' '.join(cmd)} -> {'ok' if ok else 'falhou'}")
     falar(f"Print salvo em {os.path.basename(pasta)}, Senhor." if ok else "Senhor, o print falhou.")
+
+
+# -------------------------------- FAXINA --------------------------------
+_faxina = None  # a faxina rodando agora (uma por vez)
+
+
+def disco_livre_bytes():
+    try:
+        return shutil.disk_usage("/").free
+    except OSError:
+        return 0
+
+
+def tamanho_falado(n_bytes):
+    """1288490188 -> '1,2 gigas'; 350000000 -> '334 megas'."""
+    if n_bytes >= 1024 ** 3:
+        return f"{_numero(n_bytes / 1024 ** 3)} gigas"
+    return f"{max(1, round(n_bytes / 1024 ** 2))} megas"
+
+
+def faxina(relogio, dry_run):
+    """Roda o 'clean' do dotfiles num terminal (lá ele pede a senha do sudo). Quando você fecha o
+    terminal, a Iris mede o disco de novo e fala quanto liberou. No --dry-run roda o 'clean -n'."""
+    global _faxina
+    if _faxina and _faxina.is_alive():
+        falar("Senhor, a faxina já está aberta no terminal.")
+        return
+    if not shutil.which("cosmic-term"):
+        falar("Senhor, não achei o terminal do COSMIC.")
+        return
+    limpar = "clean -n" if dry_run else "clean"
+    cmd = ["cosmic-term", "--no-daemon", "-e", "bash", "-ic",
+           f"{limpar}; echo; read -rp 'Pronto. Aperte Enter para fechar. '"]
+    antes = disco_livre_bytes()
+    if dry_run:
+        falar("Simulação da faxina, Senhor. Nada vai ser apagado.")
+    else:
+        falar("Abrindo a faxina no terminal, Senhor. Ele vai pedir a sua senha.")
+    print(f"🧹 {' '.join(cmd[:5])} '{limpar}; ...'")
+
+    def esperar():
+        try:
+            subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=3 * 3600)
+        except (OSError, subprocess.TimeoutExpired):
+            relogio.avisar("Senhor, não consegui acompanhar a faxina.")
+            return
+        liberado = disco_livre_bytes() - antes
+        print(f"🧹 faxina terminou: {liberado / 1024 ** 2:.0f} MB a mais livres")
+        if dry_run:
+            relogio.avisar("A simulação da faxina terminou, Senhor. Nada foi apagado.")
+        elif liberado >= 50 * 1024 ** 2:
+            relogio.avisar(f"Faxina terminada, Senhor. Liberou {tamanho_falado(liberado)}.")
+        else:
+            relogio.avisar("Faxina terminada, Senhor. O sistema já estava limpo.")
+
+    _faxina = threading.Thread(target=esperar, daemon=True)
+    _faxina.start()

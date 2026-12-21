@@ -31,6 +31,8 @@ Fale sempre "Iris" antes do comando:
                                      ("outra palavra", "repete a palavra")
   "Iris, como tá o pê cê"         -> processador, temperatura, memória, disco e há quanto tempo está ligado
   "Iris, print"                   -> print da tela inteira na pasta Imagens ("tira um print", "captura de tela")
+  "Iris, faxina"                  -> pergunta, e no "sim" roda o clean do dotfiles num terminal; quando
+                                     você fecha o terminal, ela fala quanto espaço liberou
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -49,7 +51,7 @@ Os arquivos:
   estudo.py    modo estudo, pomodoro, projetos, git, leitura em inglês e palavra do dia
   relogio.py   horas por extenso, despertador e tudo o que tem hora marcada
   sistema.py   desligar, telas e sites
-  pc.py        como está o computador e print
+  pc.py        como está o computador, print e faxina
 
 Uso:
   python iris.py                         normal (microfone)
@@ -89,6 +91,8 @@ CONFIRMAR = {
     "desligar": ("Desligar o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado."),
     "reiniciar": ("Reiniciar o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado."),
     "suspender": ("Suspender o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado."),
+    "faxina": ("Faxina no sistema: caches, lixo e logs antigos. Vai pedir a sua senha no terminal. Confirma, Senhor?",
+               "Nada foi apagado."),
 }
 
 
@@ -145,6 +149,7 @@ class Iris:
             "suspender": lambda arg: sistema.suspender(self.dry_run),
             "como_esta_pc": lambda arg: pc.como_esta(),
             "print": lambda arg: pc.tirar_print(),
+            "faxina": lambda arg: pc.faxina(self.relogio, self.dry_run),
             "despertador": lambda arg: self.marcar_despertador(*arg),
             "cancelar_despertador": lambda arg: self.cancelar_despertador(),
             "qual_despertador": lambda arg: self.qual_despertador(),
