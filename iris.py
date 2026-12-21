@@ -27,6 +27,7 @@ Fale sempre "Iris" antes do comando:
   "Iris, palavra do dia"          -> uma palavra em inglês da sua lista (palavras.json), com exemplo
                                      ("outra palavra", "repete a palavra")
   "Iris, como tá o pê cê"         -> processador, temperatura, memória, disco e há quanto tempo está ligado
+  "Iris, print"                   -> print da tela inteira na pasta Imagens ("tira um print", "captura de tela")
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -45,7 +46,7 @@ Os arquivos:
   estudo.py    modo estudo, pomodoro, projetos, git, leitura em inglês e palavra do dia
   relogio.py   horas por extenso, despertador e tudo o que tem hora marcada
   sistema.py   desligar, telas e sites
-  pc.py        como está o computador
+  pc.py        como está o computador e print
 
 Uso:
   python iris.py                         normal (microfone)
@@ -135,6 +136,7 @@ class Iris:
             "filmes": lambda arg: sistema.abrir_filmes(),
             "desligar": lambda arg: sistema.desligar(self.dry_run),
             "como_esta_pc": lambda arg: pc.como_esta(),
+            "print": lambda arg: pc.tirar_print(),
             "despertador": lambda arg: self.marcar_despertador(*arg),
             "cancelar_despertador": lambda arg: self.cancelar_despertador(),
             "qual_despertador": lambda arg: self.qual_despertador(),

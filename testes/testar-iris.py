@@ -641,6 +641,12 @@ teste("ligado há (dias, horas e minutos)", lambda ir: (
     raiz_falsa({"proc/uptime": "90060 1"}), _igual(I.pc.ligado_ha(), "um dia, uma hora e um minuto")))
 
 
+IMAGENS = os.path.join(os.environ["HOME"], "Imagens")
+for f in ("print", "tira um print", "captura de tela"):
+    cenario(f, [(1, "íris " + f, .95)], ["Print salvo em Imagens, Senhor."], antes=lambda: os.makedirs(IMAGENS, exist_ok=True),
+            log_tem=[f"cosmic-screenshot --interactive=false --modal=false --notify=true --save-dir={IMAGENS}"])
+cenario("print que falhou", [(1, "íris print", .95)], ["Senhor, o print falhou."], ambiente={"FAKE_PRINT": "1"})
+
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
     cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])

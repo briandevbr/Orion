@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# FALSO: pastas do usuário. PICTURES = ~/Imagens
+[ "$1" = PICTURES ] && echo "$HOME/Imagens" || echo "$HOME"

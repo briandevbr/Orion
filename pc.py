@@ -1,11 +1,11 @@
 """
-PC: como está o computador (processador, memória, temperatura, disco).
-Só LÊ o /proc e o /sys do Linux: nada é mudado.
+PC: como está o computador (só LÊ o /proc e o /sys do Linux) e print da tela.
 """
 
 import glob
 import os
 import shutil
+import subprocess
 import time
 
 from voz import falar
@@ -150,3 +150,41 @@ def como_esta():
     if ligado:
         frases.append(f"Ligado há {ligado}.")
     falar(" ".join(frases))
+
+
+# -------------------------------- PRINT --------------------------------
+def pasta_imagens():
+    """A pasta Imagens do sistema (xdg-user-dir PICTURES), ou ~/Imagens, ou ~/Pictures."""
+    if shutil.which("xdg-user-dir"):
+        try:
+            r = subprocess.run(["xdg-user-dir", "PICTURES"], capture_output=True, text=True, timeout=3)
+            pasta = r.stdout.strip()
+            if r.returncode == 0 and pasta and pasta != os.path.expanduser("~") and os.path.isdir(pasta):
+                return pasta
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    for nome in ("Imagens", "Pictures"):
+        pasta = os.path.expanduser(f"~/{nome}")
+        if os.path.isdir(pasta):
+            return pasta
+    pasta = os.path.expanduser("~/Imagens")
+    os.makedirs(pasta, exist_ok=True)
+    return pasta
+
+
+def tirar_print():
+    """Print da tela inteira, sem perguntar nada, salvo na pasta Imagens."""
+    pasta = pasta_imagens()
+    if shutil.which("cosmic-screenshot"):
+        cmd = ["cosmic-screenshot", "--interactive=false", "--modal=false", "--notify=true", f"--save-dir={pasta}"]
+    elif shutil.which("gnome-screenshot"):
+        cmd = ["gnome-screenshot", "-f", os.path.join(pasta, time.strftime("Print %Y-%m-%d %H-%M-%S.png"))]
+    else:
+        falar("Senhor, não achei o programa de print.")
+        return
+    try:
+        ok = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        ok = False
+    print(f"📸 {' '.join(cmd)} -> {'ok' if ok else 'falhou'}")
+    falar(f"Print salvo em {os.path.basename(pasta)}, Senhor." if ok else "Senhor, o print falhou.")

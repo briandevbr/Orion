@@ -109,6 +109,8 @@ _frases("filmes", "abrir filmes", "abrir séries", "abrir cinema")
 _frases("como_esta_pc", "como tá o pê cê", "como está o pê cê", "como tá o computador", "como está o computador",
         "status do computador", "status do pê cê", "saúde do computador", "temperatura do computador",
         "temperatura do pê cê", "tudo bem com o computador")
+_frases("print", "print", "tirar print", "tirar um print", "tira um print", "tira print", "faz um print",
+        "print da tela", "captura de tela")
 _frases("desligar", "desligar o computador", "desligar computador")
 
 
