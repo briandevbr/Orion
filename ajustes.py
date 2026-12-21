@@ -31,6 +31,12 @@ SPOTIFY_CMD = None        # ex.: ["flatpak", "run", "com.spotify.Client"]. None 
 DOTFILES = os.path.expanduser(os.environ.get("IRIS_DOTFILES", "~/dotfiles"))  # Super+End e Super+P
 SITE_FILMES = "https://web.gocine.app/"
 
+# ------------------------------- ESTUDO -------------------------------
+CODE_CMD = None           # ex.: ["code"]. None = detecta o VS Code sozinho (code, Flatpak ou codium)
+SITE_ESTUDO = "https://www.freecodecamp.org/learn"
+# "Lofi para estudos". Se o playlists.json tiver uma playlist "estudo", ela tem preferência.
+PLAYLIST_ESTUDO = "spotify:playlist:56bePllyaTBG06tEazV54v"
+
 # ----------------------------- DESPERTADOR -----------------------------
 PLAYLIST_DESPERTADOR = None  # nome de uma playlist do playlists.json. None = a primeira da lista
 VOLUME_DESPERTADOR = 40      # se o som estiver no mudo ou abaixo disso, o despertador sobe pra esse volume

@@ -389,6 +389,17 @@ def reinicio(ir, minutos_atras, deve_tocar):
 teste("reiniciou a Iris 10 min depois da hora: toca", lambda ir: reinicio(ir, 10, True))
 teste("reiniciou 2 h depois: descarta", lambda ir: reinicio(ir, 120, False))
 
+# ================================ ESTUDO ================================
+for f in ("modo estudo", "hora de estudar", "vamos estudar"):
+    cenario(f, [(1, "íris " + f, .95)],
+            ["Modo estudo, Senhor.", "Tocando a playlist lo-fi de estudo, Senhor.", "Bons estudos, Senhor."],
+            log_tem=["code", "xdg-open https://www.freecodecamp.org/learn",
+                     "OpenUri string:spotify:playlist:56bePllyaTBG06tEazV54v"])
+cenario("modo estudo usa a playlist 'estudo' do playlists.json, se tiver", [(1, "íris modo estudo", .95)],
+        ["Tocando a playlist estudo, Senhor."],
+        antes=lambda: PL.update(estudo={"nome": "estudo", "uri": "spotify:playlist:" + "E" * 22}),
+        depois=lambda ir: PL.pop("estudo"))
+
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
     cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])

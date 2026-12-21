@@ -20,10 +20,14 @@ TELAS = {
 }
 
 
-def abrir(cmd):
-    """Abre um programa em segundo plano (a Iris não espera ele fechar)."""
-    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
+def abrir(cmd, pasta=None):
+    """Abre um programa em segundo plano (a Iris não espera ele fechar). None se não deu."""
+    try:
+        return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, start_new_session=True, cwd=pasta)
+    except OSError as e:
+        print(f"⚠ não consegui abrir {cmd[0]}: {e}")
+        return None
 
 
 # ------------------------- DOTFILES (Super+End e Super+P) -------------------------

@@ -17,6 +17,7 @@ Fale sempre "Iris" antes do comando:
   "Iris, só notebook"
   "Iris, só monitor"
   "Iris, abrir filmes"            -> abre o Gocine no navegador ("abrir séries" e "abrir cinema" também)
+  "Iris, modo estudo"             -> VS Code + freeCodeCamp + lo-fi ("hora de estudar", "vamos estudar")
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -32,6 +33,7 @@ Os arquivos:
   frases.py    a lista fixa de frases que ela entende
   voz.py       a voz (Kokoro, espeak-ng)
   musica.py    o Spotify e o volume
+  estudo.py    modo estudo, pomodoro, projetos, git, leitura em inglês e palavra do dia
   relogio.py   horas por extenso, despertador e tudo o que tem hora marcada
   sistema.py   desligar, telas e sites
 
@@ -57,6 +59,7 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # os outros arquivos da Iris moram aqui
 
+import estudo  # noqa: E402
 import musica  # noqa: E402
 import relogio  # noqa: E402
 import sistema  # noqa: E402
@@ -122,6 +125,7 @@ class Iris:
             "cancelar_despertador": lambda arg: self.cancelar_despertador(),
             "qual_despertador": lambda arg: self.qual_despertador(),
             "soneca": lambda arg: self.soneca(arg),
+            "modo_estudo": lambda arg: estudo.modo_estudo(self.playlists),
         }
 
     def _falar(self, texto):

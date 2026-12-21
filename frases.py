@@ -64,6 +64,10 @@ _frases("qual_despertador", "quando é o despertador", "que horas é o despertad
 _frases("soneca", "soneca", "mais cinco minutos", arg=5)
 _frases("soneca", "mais dez minutos", arg=10)
 
+# -------------------------------- ESTUDO --------------------------------
+_frases("modo_estudo", "modo estudo", "modo estudos", "hora de estudar", "vamos estudar", "bora estudar",
+        "começar a estudar")
+
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")
 _frases("telas", "estender tela", "estender as telas", arg="estender")
