@@ -413,7 +413,7 @@ Iniciada pelo login, sem terminal, a Iris escreve tudo no `iris.log`. Pra parar:
 bash testes/rodar-testes.sh
 ```
 
-São 191 testes que rodam em menos de um minuto e não mexem no PC. O `rodar-testes.sh` põe os programas falsos de `testes/falsos/bin` na frente do `PATH`: o `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros só anotam o que receberam. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
+São 191 testes que rodam em menos de um minuto e não mexem no PC. O `rodar-testes.sh` fecha o `PATH` dos testes: só entram os programas falsos de `testes/falsos/bin` e alguns básicos (`bash`, `git`, `cat`...). O `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros falsos só anotam o que receberam, e nada instalado no seu PC (Minecraft, Spotify, `wl-paste`) é chamado. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
 
 ---
 

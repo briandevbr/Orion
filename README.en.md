@@ -416,7 +416,7 @@ When started by login, with no terminal, Iris writes everything to `iris.log`. T
 bash testes/rodar-testes.sh
 ```
 
-191 tests that run in under a minute and don't touch the PC. `rodar-testes.sh` puts the fake programs from `testes/falsos/bin` at the front of `PATH`: `systemctl`, `pactl`, `dbus-send` (Spotify), `ddcutil` and the others only record what they received. A fake clock tests the alarm and the pomodoro without waiting, and a fake local server answers in place of wttr.in. At the end, the test checks that the Vosk model knows every word in the phrases and that the voice produces audio.
+191 tests that run in under a minute and don't touch the PC. `rodar-testes.sh` closes the tests' `PATH`: only the fake programs from `testes/falsos/bin` and a few basics (`bash`, `git`, `cat`...) get in. The fake `systemctl`, `pactl`, `dbus-send` (Spotify), `ddcutil` and the others only record what they received, and nothing installed on your PC (Minecraft, Spotify, `wl-paste`) is ever called. A fake clock tests the alarm and the pomodoro without waiting, and a fake local server answers in place of wttr.in. At the end, the test checks that the Vosk model knows every word in the phrases and that the voice produces audio.
 
 ---
 

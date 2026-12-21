@@ -21,6 +21,10 @@ import iris as I  # noqa: E402
 import voz  # noqa: E402
 
 FAKES = os.environ["IRIS_FAKES"]
+# Segurança: com /usr/bin no PATH, um teste podia achar e rodar um programa de verdade (ex.: o Minecraft).
+if any(d.rstrip("/") in ("/bin", "/usr/bin", "/usr/local/bin", "/usr/games", "/sbin", "/usr/sbin")
+       for d in os.environ["PATH"].split(":")):
+    sys.exit("✗ Rode pelo testes/rodar-testes.sh: o PATH dos testes não pode ter os programas de verdade.")
 DOTFILES_TESTE = os.environ["IRIS_DOTFILES"]
 PL = {"treino": {"nome": "treino", "uri": "spotify:playlist:" + "A" * 22}}
 FALAS = []
@@ -81,8 +85,9 @@ def conferir(nome, erros):
 
 
 def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_tem=(),
-            dry=False, spotify="Playing", ambiente=None, antes=None, depois=None):
-    """falas = [(segundo, "íris pausar", confiança)]; frase None = só o tempo passa."""
+            dry=False, spotify="Playing", ambiente=None, antes=None, depois=None, sem=()):
+    """falas = [(segundo, "íris pausar", confiança)]; frase None = só o tempo passa.
+    sem = programas falsos que somem durante o cenário (o de verdade não está no PATH dos testes)."""
     time.sleep(0.05)  # deixa terminar o que ficou em segundo plano no cenário anterior
     arquivo("log", "")
     arquivo("spotify", spotify)
@@ -96,6 +101,8 @@ def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_t
     velho = {k: os.environ.get(k) for k in (ambiente or {})}
     os.environ.update(ambiente or {})
     tela = io.StringIO()
+    for p in sem:
+        os.rename(os.path.join(FAKES, "bin", p), os.path.join(FAKES, p))
     try:
         with contextlib.redirect_stdout(tela):
             if antes:
@@ -109,6 +116,8 @@ def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_t
             if depois:
                 depois(ir)
     finally:
+        for p in sem:
+            os.rename(os.path.join(FAKES, p), os.path.join(FAKES, "bin", p))
         for k, v in velho.items():
             if v is None:
                 os.environ.pop(k, None)
@@ -191,7 +200,7 @@ cenario_estado("voltar o som", [(1, "íris voltar o som", .95)], ["Som de volta,
 cenario_estado("volume tira do mudo", [(1, "íris volume vinte", .95)], ["Volume em 20 por cento, Senhor."],
                ("mudo", "no"), antes=lambda: arquivo("mudo", "yes"))
 cenario("sem pactl: avisa", [(1, "íris volume trinta", .95)], ["Senhor, não consegui mudar o volume."],
-        ambiente={"PATH": "/usr/bin:/bin"})
+        sem=["pactl"])
 
 # ==================== ABAIXAR A MÚSICA QUANDO CHAMA "IRIS" ====================
 SONS = json.dumps([
@@ -524,7 +533,7 @@ cenario("texto grande: lê só o começo", [(1, "íris lê em inglês", .95)], [
         antes=lambda: arquivo("copiado", "word " * 1000))
 cenario("sem o wl-paste: avisa e mostra o comando", [(1, "íris lê em inglês", .95)],
         ["Senhor, falta o programa que lê o texto copiado."], saida=["sudo apt install wl-clipboard"],
-        ambiente={"PATH": "/usr/bin:/bin"})
+        sem=["wl-paste"])
 
 
 def pedacos_ok():
@@ -776,9 +785,7 @@ cenario("monitor sem DDC", [(1, "íris modo noite", .95)], ["Senhor, o monitor n
         ambiente={"FAKE_DDC": "1"})
 cenario("sem o ddcutil: avisa, mostra o comando e ainda baixa o volume", [(1, "íris modo noite", .95)],
         ["falta o programa ddcutil"], saida=["sudo apt install ddcutil"],
-        antes=lambda: os.rename(os.path.join(FAKES, "bin", "ddcutil"), os.path.join(FAKES, "ddcutil")),
-        depois=lambda ir: (conferir_estado("volume", "20"),
-                           os.rename(os.path.join(FAKES, "ddcutil"), os.path.join(FAKES, "bin", "ddcutil"))))
+        sem=["ddcutil"], depois=lambda ir: conferir_estado("volume", "20"))
 
 # =============================== MODO JOGO ===============================
 MINE = {"FAKE_FLATPAKS": "com.mojang.Minecraft"}
