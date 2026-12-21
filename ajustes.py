@@ -36,6 +36,9 @@ CODE_CMD = None           # ex.: ["code"]. None = detecta o VS Code sozinho (cod
 SITE_ESTUDO = "https://www.freecodecamp.org/learn"
 # "Lofi para estudos". Se o playlists.json tiver uma playlist "estudo", ela tem preferência.
 PLAYLIST_ESTUDO = "spotify:playlist:56bePllyaTBG06tEazV54v"
+POMODORO_FOCO = 25        # minutos
+POMODORO_PAUSA = 5
+POMODORO_PAUSA_LONGA = 15  # depois de 4 focos
 
 # ----------------------------- DESPERTADOR -----------------------------
 PLAYLIST_DESPERTADOR = None  # nome de uma playlist do playlists.json. None = a primeira da lista

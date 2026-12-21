@@ -18,6 +18,8 @@ Fale sempre "Iris" antes do comando:
   "Iris, só monitor"
   "Iris, abrir filmes"            -> abre o Gocine no navegador ("abrir séries" e "abrir cinema" também)
   "Iris, modo estudo"             -> VS Code + freeCodeCamp + lo-fi ("hora de estudar", "vamos estudar")
+  "Iris, pomodoro"                -> 25 min de foco e 5 de pausa, falando cada troca ("quanto falta",
+                                     "parar pomodoro")
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -103,6 +105,7 @@ class Iris:
         self.abaixou_em = 0.0
         self.relogio = relogio.Relogio(agora)  # despertador, pomodoro e avisos (hora de verdade)
         self.despertou_em = None          # quando o despertador tocou (pra soneca)
+        self.pomodoro = estudo.Pomodoro(self.relogio)
 
     def acoes(self):
         """Ação -> o que fazer. É a ÚNICA ponte entre o que foi ouvido e o que roda no PC."""
@@ -125,6 +128,9 @@ class Iris:
             "cancelar_despertador": lambda arg: self.cancelar_despertador(),
             "qual_despertador": lambda arg: self.qual_despertador(),
             "soneca": lambda arg: self.soneca(arg),
+            "pomodoro": lambda arg: self.pomodoro.iniciar(),
+            "parar_pomodoro": lambda arg: self.pomodoro.parar(),
+            "quanto_falta": lambda arg: self.pomodoro.quanto_falta(),
             "modo_estudo": lambda arg: estudo.modo_estudo(self.playlists),
         }
 

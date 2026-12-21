@@ -400,6 +400,41 @@ cenario("modo estudo usa a playlist 'estudo' do playlists.json, se tiver", [(1, 
         antes=lambda: PL.update(estudo={"nome": "estudo", "uri": "spotify:playlist:" + "E" * 22}),
         depois=lambda ir: PL.pop("estudo"))
 
+
+
+def pomodoro_completo(ir):
+    ir.ouviu([("iris", .95), ("pomodoro", 1)])
+    assert FALAS[-1] == "Pomodoro iniciado, Senhor. Vinte e cinco minutos de foco. Bom trabalho.", FALAS[-1]
+    hora("21/12 22:12")
+    ir.ouviu([(w, .95) for w in "iris quanto falta".split()])
+    assert FALAS[-1] == "Faltam treze minutos de foco, Senhor.", FALAS[-1]
+    hora("21/12 22:25")
+    ir.relogio_bate()
+    assert FALAS[-1].startswith("Fim do foco, Senhor. Cinco minutos de pausa."), FALAS[-1]
+    hora("21/12 22:30")
+    ir.relogio_bate()
+    assert FALAS[-1] == "A pausa acabou, Senhor. Mais vinte e cinco minutos de foco.", FALAS[-1]
+    for fim_foco, fim_pausa in (("22:55", "23:00"), ("23:25", "23:30")):
+        hora(f"21/12 {fim_foco}")
+        ir.relogio_bate()
+        hora(f"21/12 {fim_pausa}")
+        ir.relogio_bate()
+    hora("21/12 23:55")
+    ir.relogio_bate()
+    assert "Você completou quatro focos. Quinze minutos de pausa." in FALAS[-1], FALAS[-1]
+    ir.ouviu([(w, .95) for w in "iris parar o pomodoro".split()])
+    assert FALAS[-1] == "Pomodoro encerrado, Senhor. Você completou quatro focos.", FALAS[-1]
+    hora("22/12 01:00")
+    ir.relogio_bate()
+    assert "pausa acabou" not in FALAS[-1], "o pomodoro continuou depois de parar"
+
+
+teste("pomodoro: 25/5, quanto falta, pausa longa e parar", pomodoro_completo)
+teste("pomodoro já rodando", lambda ir: (ir.ouviu([("iris", .95), ("pomodoro", 1)]),
+                                         ir.ouviu([("iris", .95), ("pomodoro", 1)])),
+      falou=["O pomodoro já está rodando, Senhor. Faltam vinte e cinco minutos de foco, Senhor."])
+cenario("parar sem pomodoro", [(1, "íris parar pomodoro", .95)], ["Senhor, não tem pomodoro rodando."])
+
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
     cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])

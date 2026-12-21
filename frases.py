@@ -68,6 +68,10 @@ _frases("soneca", "mais dez minutos", arg=10)
 _frases("modo_estudo", "modo estudo", "modo estudos", "hora de estudar", "vamos estudar", "bora estudar",
         "começar a estudar")
 
+_frases("pomodoro", "pomodoro", "iniciar pomodoro", "começar pomodoro", "começar o pomodoro", "modo foco")
+_frases("parar_pomodoro", "parar pomodoro", "parar o pomodoro", "cancelar pomodoro", "encerrar pomodoro")
+_frases("quanto_falta", "quanto falta", "quanto tempo falta", "como está o pomodoro")
+
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")
 _frases("telas", "estender tela", "estender as telas", arg="estender")
