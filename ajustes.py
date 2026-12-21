@@ -39,6 +39,11 @@ PLAYLIST_ESTUDO = "spotify:playlist:56bePllyaTBG06tEazV54v"
 POMODORO_FOCO = 25        # minutos
 POMODORO_PAUSA = 5
 POMODORO_PAUSA_LONGA = 15  # depois de 4 focos
+PASTA_PROJETOS = os.path.expanduser("~/Documents/projetos")
+PROJETOS = {              # nome falado -> pasta dentro de PASTA_PROJETOS (ou caminho completo)
+    "organize me": "OrganizeMe",
+}
+PORTA_SERVIDOR = 5500     # o servidor local dos projetos sem package.json (http://127.0.0.1:5500)
 
 # ----------------------------- DESPERTADOR -----------------------------
 PLAYLIST_DESPERTADOR = None  # nome de uma playlist do playlists.json. None = a primeira da lista

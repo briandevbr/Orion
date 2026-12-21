@@ -2,13 +2,18 @@
 Estudo e código: modo estudo, pomodoro, projetos, status do git, leitura em inglês e palavra do dia.
 """
 
+import json
 import math
+import os
 import shutil
+import socket
 import subprocess
+import time
 
 import musica
 import sistema
-from ajustes import CODE_CMD, PLAYLIST_ESTUDO, POMODORO_FOCO, POMODORO_PAUSA, POMODORO_PAUSA_LONGA, SITE_ESTUDO
+from ajustes import (CODE_CMD, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO, POMODORO_FOCO, POMODORO_PAUSA,
+                     POMODORO_PAUSA_LONGA, PORTA_SERVIDOR, PROJETOS, SITE_ESTUDO)
 from relogio import extenso
 from voz import apitar, falar
 
@@ -125,3 +130,68 @@ class Pomodoro:
 
     def quanto_falta(self):
         falar(self.falta())
+
+
+# ------------------------------- PROJETOS -------------------------------
+_servidor = None  # o servidor local que a Iris abriu (só esse ela pode fechar)
+
+
+def pasta_do_projeto(nome):
+    return os.path.join(PASTA_PROJETOS, os.path.expanduser(PROJETOS[nome]))
+
+
+def porta_ocupada(porta):
+    try:
+        with socket.create_connection(("127.0.0.1", porta), timeout=0.2):
+            return True
+    except OSError:
+        return False
+
+
+def _script_dev(pasta):
+    try:
+        with open(os.path.join(pasta, "package.json"), encoding="utf-8") as f:
+            return "dev" in json.load(f).get("scripts", {})
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def abrir_projeto(nome):
+    """VS Code na pasta + servidor local + navegador."""
+    global _servidor
+    pasta = pasta_do_projeto(nome)
+    if not os.path.isdir(pasta):
+        print(f"⚠ não achei {pasta} (mude PROJETOS ou PASTA_PROJETOS no ajustes.py)")
+        falar(f"Senhor, não achei a pasta do {nome_falado(nome)}.")
+        return
+    falar(f"Abrindo o {nome_falado(nome)}, Senhor.")
+    abrir_vscode(pasta)
+    if _script_dev(pasta):  # projeto com npm: roda num terminal, pra você ver o endereço e os erros
+        print("🚀 npm run dev (num terminal)")
+        if not sistema.abrir(["cosmic-term", "-e", "bash", "-c", "npm run dev; exec bash"], pasta=pasta):
+            falar("Senhor, não consegui abrir o terminal pro servidor.")
+        return
+    if not porta_ocupada(PORTA_SERVIDOR):
+        print(f"🚀 servidor local na porta {PORTA_SERVIDOR}")
+        _servidor = sistema.abrir(["python3", "-m", "http.server", str(PORTA_SERVIDOR), "--bind", "127.0.0.1",
+                                   "--directory", pasta])
+        for _ in range(20):  # espera até 2 s o servidor subir
+            if porta_ocupada(PORTA_SERVIDOR):
+                break
+            time.sleep(0.1)
+    sistema.abrir_site(f"http://127.0.0.1:{PORTA_SERVIDOR}/", None)
+
+
+def parar_servidor():
+    global _servidor
+    if _servidor and _servidor.poll() is None:
+        _servidor.terminate()
+        _servidor = None
+        falar("Servidor local desligado, Senhor.")
+    else:
+        falar("Senhor, não tem servidor que eu tenha aberto rodando.")
+
+
+def abrir_codigo_iris():
+    falar("Abrindo o meu código, Senhor.")
+    abrir_vscode(PASTA)

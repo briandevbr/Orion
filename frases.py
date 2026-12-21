@@ -10,6 +10,8 @@ import re
 import sys
 import unicodedata
 
+from ajustes import PROJETOS  # 'abrir organize me' e os outros
+
 WAKE = "iris"
 
 # Respostas quando a Iris pede confirmação ("Confirma, Senhor?")
@@ -71,6 +73,12 @@ _frases("modo_estudo", "modo estudo", "modo estudos", "hora de estudar", "vamos 
 _frases("pomodoro", "pomodoro", "iniciar pomodoro", "começar pomodoro", "começar o pomodoro", "modo foco")
 _frases("parar_pomodoro", "parar pomodoro", "parar o pomodoro", "cancelar pomodoro", "encerrar pomodoro")
 _frases("quanto_falta", "quanto falta", "quanto tempo falta", "como está o pomodoro")
+
+for _nome in PROJETOS:
+    _frases("abrir_projeto", f"abrir {_nome}", f"abrir o {_nome}", f"abrir projeto {_nome}",
+            f"abrir o projeto {_nome}", arg=_nome)
+_frases("codigo_iris", "abrir o seu código", "abrir seu código", "abrir o código da íris")
+_frases("parar_servidor", "parar o servidor", "desligar o servidor", "fechar o servidor")
 
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")

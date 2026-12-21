@@ -435,6 +435,34 @@ teste("pomodoro já rodando", lambda ir: (ir.ouviu([("iris", .95), ("pomodoro", 
       falou=["O pomodoro já está rodando, Senhor. Faltam vinte e cinco minutos de foco, Senhor."])
 cenario("parar sem pomodoro", [(1, "íris parar pomodoro", .95)], ["Senhor, não tem pomodoro rodando."])
 
+PROJ = os.path.join(os.environ["HOME"], "Documents", "projetos", "OrganizeMe")
+
+
+def criar_projeto(package=None):
+    import shutil
+    shutil.rmtree(PROJ, ignore_errors=True)
+    os.makedirs(PROJ)
+    with open(os.path.join(PROJ, "index.html"), "w") as f:
+        f.write("<h1>OrganizeMe</h1>")
+    if package:
+        with open(os.path.join(PROJ, "package.json"), "w") as f:
+            json.dump(package, f)
+
+
+for f in ("abrir organize me", "abrir o projeto organize me"):
+    cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Organize Me, Senhor."], antes=criar_projeto,
+            log_tem=[f"code {PROJ}", f"python3 -m http.server 5500 --bind 127.0.0.1 --directory {PROJ}",
+                     "xdg-open http://127.0.0.1:5500/"])
+cenario("projeto com npm: roda npm run dev num terminal", [(1, "íris abrir organize me", .95)],
+        ["Abrindo o Organize Me, Senhor."], antes=lambda: criar_projeto({"scripts": {"dev": "vite"}}),
+        log_tem=["cosmic-term -e bash -c npm run dev; exec bash (em OrganizeMe)"], log_nao_tem=["http.server"])
+cenario("projeto sem pasta", [(1, "íris abrir organize me", .95)], ["Senhor, não achei a pasta do Organize Me."],
+        antes=lambda: __import__("shutil").rmtree(PROJ, ignore_errors=True), log_nao_tem=["code"])
+cenario("abrir o seu código", [(1, "íris abrir o seu código", .95)], ["Abrindo o meu código, Senhor."],
+        log_tem=["code " + os.path.dirname(AQUI)])
+cenario("parar o servidor sem servidor", [(1, "íris parar o servidor", .95)],
+        ["Senhor, não tem servidor que eu tenha aberto rodando."])
+
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
     cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])
