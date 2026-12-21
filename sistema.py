@@ -1,5 +1,5 @@
 """
-Sistema: desligar e telas (pelos scripts do dotfiles) e abrir sites.
+Sistema: desligar, reiniciar e telas (pelos scripts do dotfiles) e abrir sites.
 """
 
 import os
@@ -37,27 +37,37 @@ def script_dotfiles(nome):
     return caminho if os.path.isfile(caminho) else None
 
 
-def desligar(dry_run):
-    """Abre a mesma barra DESLIGANDO do Super+End. Cancelar (Esc ou botão) não desliga."""
+# Desligar e reiniciar: o que a Iris fala e o comando de verdade
+ENERGIA = {
+    "desligar": {"fala": "Desligando o computador, Senhor.", "faria": "desligaria", "cmd": ["systemctl", "poweroff"]},
+    "reiniciar": {"fala": "Reiniciando o computador, Senhor.", "faria": "reiniciaria", "cmd": ["systemctl", "reboot"]},
+}
+
+
+def com_barra(acao, dry_run):
+    """Abre a mesma barra do Super+End antes de desligar ou reiniciar. Cancelar (Esc ou botão) não faz nada."""
+    e = ENERGIA[acao]
     script = script_dotfiles("desligar-hacker.sh")
-    if not script:  # sem o dotfiles: desliga do jeito simples
-        print(f"⚠ não achei o desligar-hacker.sh em {DOTFILES}: desligando sem a barra")
+    if not script:  # sem o dotfiles: do jeito simples
+        print(f"⚠ não achei o desligar-hacker.sh em {DOTFILES}: sem a barra")
         if dry_run:
-            print("🧪 [dry-run] aqui eu rodaria: systemctl poweroff  (NÃO executado)")
-            falar("Simulação, Senhor. Eu desligaria agora, sem a barra.")
+            print(f"🧪 [dry-run] aqui eu rodaria: {' '.join(e['cmd'])}  (NÃO executado)")
+            falar(f"Simulação, Senhor. Eu {e['faria']} agora, sem a barra.")
             return
-        falar("Desligando o computador, Senhor.")
-        subprocess.run(["systemctl", "poweroff"])
+        falar(e["fala"])
+        subprocess.run(e["cmd"])
         return
     if dry_run:
-        falar("Simulação, Senhor. Vou mostrar a tela de desligar, sem desligar.")
+        falar(f"Simulação, Senhor. Vou mostrar a tela de {acao}, sem {acao}.")
         env = dict(os.environ, DRY_RUN="1")       # o próprio script não desliga no modo teste
     else:
-        falar("Desligando o computador, Senhor.")
+        falar(e["fala"])
         env = None
-    print(f"🖥 abrindo a barra: {script} --barra")
+    # desligar: o script já desliga por padrão. Reiniciar: o comando vai depois do --barra
+    cmd = ["bash", script, "--barra"] + ([] if acao == "desligar" else e["cmd"])
+    print(f"🖥 abrindo a barra: {' '.join(cmd[1:])}")
     try:
-        codigo = subprocess.run(["bash", script, "--barra"], env=env).returncode
+        codigo = subprocess.run(cmd, env=env).returncode
     except OSError:
         codigo = None
     if codigo == CANCELOU:
@@ -65,8 +75,16 @@ def desligar(dry_run):
         falar("Cancelado, Senhor. O computador continua ligado.")
     elif dry_run:
         falar("Simulação concluída, Senhor. O computador continua ligado.")
-    elif codigo is None:  # nem conseguiu abrir o script: desliga do jeito simples
-        subprocess.run(["systemctl", "poweroff"])
+    elif codigo is None:  # nem conseguiu abrir o script: do jeito simples
+        subprocess.run(e["cmd"])
+
+
+def desligar(dry_run):
+    com_barra("desligar", dry_run)
+
+
+def reiniciar(dry_run):
+    com_barra("reiniciar", dry_run)
 
 
 def mudar_telas(opcao, dry_run):

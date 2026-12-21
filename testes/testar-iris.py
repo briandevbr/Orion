@@ -21,6 +21,7 @@ import iris as I  # noqa: E402
 import voz  # noqa: E402
 
 FAKES = os.environ["IRIS_FAKES"]
+DOTFILES_TESTE = os.environ["IRIS_DOTFILES"]
 PL = {"treino": {"nome": "treino", "uri": "spotify:playlist:" + "A" * 22}}
 FALAS = []
 AGORA = [0.0]  # relógio falso da Iris (o despertador usa a hora de verdade)
@@ -684,6 +685,25 @@ cenario("desligar -> sim -> Cancelar na barra", [(1, "íris desligar o computado
 cenario("desligar -> sim (normal): abre a barra de verdade (falsa)", [(1, "íris desligar o computador", .95), (3, "sim", 1)],
         ["Desligando o computador, Senhor."], log_tem=["desligar-hacker --barra DRY_RUN=0"])
 
+cenario("desligar o pê cê -> sim (dry-run)", [(1, "íris desligar o pê cê", .95), (3, "sim", 1)],
+        ["Simulação concluída, Senhor."], dry=True, log_tem=["desligar-hacker --barra DRY_RUN=1"])
+
+# =============================== REINICIAR ===============================
+for f in ("reiniciar", "reiniciar o computador"):
+    cenario(f"{f} -> sim (dry-run): barra com systemctl reboot", [(1, "íris " + f, .95), (3, "sim", 1)],
+            ["Reiniciar o computador. Confirma, Senhor?", "Simulação, Senhor. Vou mostrar a tela de reiniciar",
+             "Simulação concluída, Senhor."], dry=True,
+            log_tem=["desligar-hacker --barra systemctl reboot DRY_RUN=1"], log_nao_tem=["FAKE systemctl"])
+cenario("reiniciar -> não", [(1, "íris reiniciar", .95), (3, "não", 1)],
+        ["Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
+cenario("reiniciar -> sim -> Cancelar na barra", [(1, "íris reiniciar", .95), (3, "sim", 1)],
+        ["Cancelado, Senhor. O computador continua ligado."], ambiente={"FAKE_BARRA": "77"}, log_nao_tem=["FAKE systemctl"])
+cenario("reiniciar -> sim (normal): barra de verdade (falsa)", [(1, "íris reiniciar", .95), (3, "sim", 1)],
+        ["Reiniciando o computador, Senhor."], log_tem=["desligar-hacker --barra systemctl reboot DRY_RUN=0"])
+cenario("reiniciar sem o dotfiles (dry-run): só simula", [(1, "íris reiniciar", .95), (3, "sim", 1)],
+        ["Simulação, Senhor. Eu reiniciaria agora, sem a barra."], dry=True,
+        log_nao_tem=["systemctl"], antes=lambda: setattr(I.sistema, "DOTFILES", "/nao/existe"),
+        depois=lambda ir: setattr(I.sistema, "DOTFILES", DOTFILES_TESTE))
 
 # =============================== GRAMÁTICA ===============================
 class ModeloFalso:  # conhece todas as palavras

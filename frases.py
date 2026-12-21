@@ -111,7 +111,8 @@ _frases("como_esta_pc", "como tá o pê cê", "como está o pê cê", "como tá 
         "temperatura do pê cê", "tudo bem com o computador")
 _frases("print", "print", "tirar print", "tirar um print", "tira um print", "tira print", "faz um print",
         "print da tela", "captura de tela")
-_frases("desligar", "desligar o computador", "desligar computador")
+_frases("desligar", "desligar o computador", "desligar computador", "desligar o pê cê")
+_frases("reiniciar", "reiniciar", "reiniciar o computador", "reiniciar computador", "reiniciar o pê cê")
 
 
 def normalizar(texto):
