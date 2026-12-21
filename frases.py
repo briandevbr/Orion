@@ -111,6 +111,13 @@ _frases("como_esta_pc", "como tá o pê cê", "como está o pê cê", "como tá 
         "temperatura do pê cê", "tudo bem com o computador")
 _frases("faxina", "faxina", "fazer faxina", "fazer uma faxina", "faxina no computador", "faxina no sistema",
         "faxina no pê cê", "limpar o computador", "limpeza do sistema")
+_frases("modo_noite", "modo noite", "modo noturno", "modo escuro")
+_frases("modo_dia", "modo dia", "modo diurno", "modo claro")
+for _nome, _n in VOLUMES.items():
+    _frases("brilho", f"brilho {_nome}", f"brilho em {_nome}", f"brilho {_nome} por cento", arg=_n)
+_frases("brilho", "brilho máximo", "brilho no máximo", arg=100)
+_frases("brilho_passo", "aumentar o brilho", "aumentar brilho", "mais brilho", arg=20)
+_frases("brilho_passo", "diminuir o brilho", "diminuir brilho", "abaixar o brilho", "menos brilho", arg=-20)
 _frases("print", "print", "tirar print", "tirar um print", "tira um print", "tira print", "faz um print",
         "print da tela", "captura de tela")
 _frases("desligar", "desligar o computador", "desligar computador", "desligar o pê cê")

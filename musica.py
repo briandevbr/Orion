@@ -228,6 +228,11 @@ def _mudar_volume(porcento):
     return porcento if ok else None
 
 
+def mudar_volume_quieto(porcento):
+    """Muda o volume sem falar nada (pro modo noite). None se não deu."""
+    return _mudar_volume(porcento)
+
+
 def volume(porcento):
     """'Volume trinta' -> 30%."""
     if _mudar_volume(porcento) is None:

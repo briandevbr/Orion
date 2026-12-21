@@ -1,14 +1,17 @@
 """
-PC: como está o computador (só LÊ o /proc e o /sys do Linux), print da tela e faxina.
+PC: como está o computador (só LÊ o /proc e o /sys do Linux), print, faxina e brilho do monitor.
 """
 
 import glob
 import os
+import re
 import shutil
 import subprocess
 import threading
 import time
 
+import musica
+from ajustes import BRILHO_DIA, BRILHO_NOITE, MONITOR_DDC, VOLUME_NOITE
 from voz import falar
 
 RAIZ = os.environ.get("IRIS_RAIZ", "/")  # nos testes: um /proc e um /sys falsos
@@ -247,3 +250,71 @@ def faxina(relogio, dry_run):
 
     _faxina = threading.Thread(target=esperar, daemon=True)
     _faxina.start()
+
+
+# --------------------- BRILHO DO MONITOR (ddcutil) E MODO NOITE ---------------------
+def _ddcutil(*args):
+    """(deu_certo, texto). O ddcutil fala com o monitor externo pelo cabo (DDC/CI)."""
+    cmd = ["ddcutil"] + (["--display", str(MONITOR_DDC)] if MONITOR_DDC else []) + list(args)
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+        return r.returncode == 0, r.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False, ""
+
+
+def brilho_atual():
+    ok, out = _ddcutil("getvcp", "10")
+    m = re.search(r"current value\s*=\s*(\d+)", out) if ok else None
+    return int(m.group(1)) if m else None
+
+
+def _tem_ddcutil():
+    if shutil.which("ddcutil"):
+        return True
+    print("⚠ falta o ddcutil. Instale com:  sudo apt install ddcutil")
+    falar("Senhor, falta o programa ddcutil para mudar o brilho do monitor. O comando está no terminal.")
+    return False
+
+
+def mudar_brilho(porcento, dry_run):
+    """True se mudou. Sem o ddcutil, avisa e mostra o comando pra instalar."""
+    porcento = max(0, min(100, porcento))
+    if not _tem_ddcutil():
+        return False
+    if dry_run:
+        print(f"🧪 [dry-run] aqui eu rodaria: ddcutil setvcp 10 {porcento}  (NÃO executado)")
+        return True
+    ok = _ddcutil("setvcp", "10", str(porcento))[0]
+    print(f"🔆 brilho {porcento}%: {'ok' if ok else 'falhou'}")
+    if not ok:
+        falar("Senhor, o monitor não aceitou mudar o brilho. Veja se o DDC está ligado no menu dele.")
+    return ok
+
+
+def brilho(porcento, dry_run):
+    if mudar_brilho(porcento, dry_run):
+        falar(f"Brilho em {porcento} por cento, Senhor.")
+
+
+def brilho_passo(passo, dry_run):
+    if not _tem_ddcutil():
+        return
+    atual = 50 if dry_run else brilho_atual()
+    if atual is None:
+        falar("Senhor, não consegui ler o brilho do monitor.")
+        return
+    novo = max(0, min(100, atual + passo))
+    if mudar_brilho(novo, dry_run):
+        falar(f"Brilho em {novo} por cento, Senhor.")
+
+
+def modo_noite(dry_run):
+    falar(f"Modo noite, Senhor. Brilho do monitor em {BRILHO_NOITE} e volume em {VOLUME_NOITE} por cento.")
+    mudar_brilho(BRILHO_NOITE, dry_run)
+    musica.mudar_volume_quieto(VOLUME_NOITE)
+
+
+def modo_dia(dry_run):
+    falar(f"Modo dia, Senhor. Brilho do monitor em {BRILHO_DIA} por cento.")
+    mudar_brilho(BRILHO_DIA, dry_run)

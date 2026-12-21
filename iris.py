@@ -33,6 +33,8 @@ Fale sempre "Iris" antes do comando:
   "Iris, print"                   -> print da tela inteira na pasta Imagens ("tira um print", "captura de tela")
   "Iris, faxina"                  -> pergunta, e no "sim" roda o clean do dotfiles num terminal; quando
                                      você fecha o terminal, ela fala quanto espaço liberou
+  "Iris, modo noite"              -> brilho do monitor externo em 30% (ddcutil) e volume em 20%
+                                     ("modo dia", "brilho cinquenta", "mais brilho", "menos brilho")
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -51,7 +53,7 @@ Os arquivos:
   estudo.py    modo estudo, pomodoro, projetos, git, leitura em inglês e palavra do dia
   relogio.py   horas por extenso, despertador e tudo o que tem hora marcada
   sistema.py   desligar, telas e sites
-  pc.py        como está o computador, print e faxina
+  pc.py        como está o computador, print, faxina e brilho do monitor (modo noite)
 
 Uso:
   python iris.py                         normal (microfone)
@@ -150,6 +152,10 @@ class Iris:
             "como_esta_pc": lambda arg: pc.como_esta(),
             "print": lambda arg: pc.tirar_print(),
             "faxina": lambda arg: pc.faxina(self.relogio, self.dry_run),
+            "modo_noite": lambda arg: pc.modo_noite(self.dry_run),
+            "modo_dia": lambda arg: pc.modo_dia(self.dry_run),
+            "brilho": lambda arg: pc.brilho(arg, self.dry_run),
+            "brilho_passo": lambda arg: pc.brilho_passo(arg, self.dry_run),
             "despertador": lambda arg: self.marcar_despertador(*arg),
             "cancelar_despertador": lambda arg: self.cancelar_despertador(),
             "qual_despertador": lambda arg: self.qual_despertador(),

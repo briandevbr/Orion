@@ -756,6 +756,27 @@ cenario("faxina (dry-run): clean -n, só simula", [(1, "íris faxina", .95), (3,
 teste("tamanho falado", lambda ir: (_igual(I.pc.tamanho_falado(350 * 1024 ** 2), "350 megas"),
                                     _igual(I.pc.tamanho_falado(3 * 1024 ** 3), "3 gigas")))
 
+# ============================== MODO NOITE ==============================
+for f in ("modo noite", "modo noturno"):
+    cenario_estado(f, [(1, "íris " + f, .95)],
+                   ["Modo noite, Senhor. Brilho do monitor em 30 e volume em 20 por cento."], ("volume", "20"),
+                   log_tem=["ddcutil setvcp 10 30"])
+cenario("modo noite (dry-run): não mexe no monitor", [(1, "íris modo noite", .95)], ["Modo noite, Senhor."], dry=True,
+        saida=["[dry-run] aqui eu rodaria: ddcutil setvcp 10 30"], log_nao_tem=["ddcutil"])
+cenario("modo dia", [(1, "íris modo dia", .95)], ["Modo dia, Senhor. Brilho do monitor em 80 por cento."],
+        log_tem=["ddcutil setvcp 10 80"], log_nao_tem=["set-sink-volume"])
+cenario("brilho cinquenta", [(1, "íris brilho cinquenta", .95)], ["Brilho em 50 por cento, Senhor."],
+        log_tem=["ddcutil setvcp 10 50"])
+cenario("mais brilho (70 -> 90)", [(1, "íris mais brilho", .95)], ["Brilho em 90 por cento, Senhor."],
+        antes=lambda: arquivo("brilho", "70"), log_tem=["ddcutil getvcp 10", "ddcutil setvcp 10 90"])
+cenario("monitor sem DDC", [(1, "íris modo noite", .95)], ["Senhor, o monitor não aceitou mudar o brilho."],
+        ambiente={"FAKE_DDC": "1"})
+cenario("sem o ddcutil: avisa, mostra o comando e ainda baixa o volume", [(1, "íris modo noite", .95)],
+        ["falta o programa ddcutil"], saida=["sudo apt install ddcutil"],
+        antes=lambda: os.rename(os.path.join(FAKES, "bin", "ddcutil"), os.path.join(FAKES, "ddcutil")),
+        depois=lambda ir: (conferir_estado("volume", "20"),
+                           os.rename(os.path.join(FAKES, "ddcutil"), os.path.join(FAKES, "bin", "ddcutil"))))
+
 # =============================== GRAMÁTICA ===============================
 class ModeloFalso:  # conhece todas as palavras
     def vosk_model_find_word(self, palavra):

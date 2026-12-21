@@ -48,6 +48,12 @@ VOZ_KOKORO_INGLES = "af_heart"  # voz da Kokoro pra ler em inglês
 PALAVRAS = os.path.join(PASTA, "palavras.json")  # a sua lista de palavras em inglês (pode editar)
 LIMITE_LEITURA = 1500     # máximo de letras lidas da área de transferência
 
+# ------------------------------ MODO NOITE ------------------------------
+BRILHO_NOITE = 30         # % do brilho do monitor externo no "modo noite" (ddcutil)
+VOLUME_NOITE = 20         # % do volume no "modo noite"
+BRILHO_DIA = 80           # % do brilho no "modo dia"
+MONITOR_DDC = None        # ex.: "2" (ddcutil --display 2). None = o primeiro monitor externo
+
 # ----------------------------- DESPERTADOR -----------------------------
 PLAYLIST_DESPERTADOR = None  # nome de uma playlist do playlists.json. None = a primeira da lista
 VOLUME_DESPERTADOR = 40      # se o som estiver no mudo ou abaixo disso, o despertador sobe pra esse volume

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# FALSO: brilho do monitor em $IRIS_FAKES/brilho. Sai com $FAKE_DDC (0 = deu certo).
+F=${IRIS_FAKES:?}
+echo "ddcutil $*" >> "$F/log"
+[ "${FAKE_DDC:-0}" != 0 ] && exit "$FAKE_DDC"
+while [ "${1:-}" = --display ]; do shift 2; done
+case "$1" in
+    getvcp) echo "VCP code 0x10 (Brightness                    ): current value =    $(cat "$F/brilho" 2> /dev/null || echo 70), max value =   100" ;;
+    setvcp) echo "$3" > "$F/brilho" ;;
+esac
