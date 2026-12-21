@@ -80,6 +80,12 @@ for _nome in PROJETOS:
 _frases("codigo_iris", "abrir o seu código", "abrir seu código", "abrir o código da íris")
 _frases("parar_servidor", "parar o servidor", "desligar o servidor", "fechar o servidor")
 
+_frases("status_projetos", "status dos projetos", "status do projeto", "como estão os projetos",
+        "mudanças nos projetos")
+for _nome in PROJETOS:
+    _frases("status_projetos", f"status do {_nome}", f"status do projeto {_nome}", arg=_nome)
+_frases("status_projetos", "status da íris", "seu status", arg="iris")
+
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")
 _frases("telas", "estender tela", "estender as telas", arg="estender")

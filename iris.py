@@ -21,6 +21,7 @@ Fale sempre "Iris" antes do comando:
   "Iris, pomodoro"                -> 25 min de foco e 5 de pausa, falando cada troca ("quanto falta",
                                      "parar pomodoro")
   "Iris, abrir organize me"       -> VS Code na pasta + servidor local + navegador (PROJETOS no ajustes.py)
+  "Iris, status dos projetos"     -> arquivos mudados e commits pra enviar (só LÊ o git, nunca muda nada)
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -129,6 +130,7 @@ class Iris:
             "cancelar_despertador": lambda arg: self.cancelar_despertador(),
             "qual_despertador": lambda arg: self.qual_despertador(),
             "soneca": lambda arg: self.soneca(arg),
+            "status_projetos": lambda arg: estudo.status_projetos(arg),
             "abrir_projeto": lambda arg: estudo.abrir_projeto(arg),
             "codigo_iris": lambda arg: estudo.abrir_codigo_iris(),
             "parar_servidor": lambda arg: estudo.parar_servidor(),

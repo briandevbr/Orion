@@ -5,6 +5,7 @@ Estudo e código: modo estudo, pomodoro, projetos, status do git, leitura em ing
 import json
 import math
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -12,7 +13,7 @@ import time
 
 import musica
 import sistema
-from ajustes import (CODE_CMD, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO, POMODORO_FOCO, POMODORO_PAUSA,
+from ajustes import (CODE_CMD, DOTFILES, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO, POMODORO_FOCO, POMODORO_PAUSA,
                      POMODORO_PAUSA_LONGA, PORTA_SERVIDOR, PROJETOS, SITE_ESTUDO)
 from relogio import extenso
 from voz import apitar, falar
@@ -195,3 +196,62 @@ def parar_servidor():
 def abrir_codigo_iris():
     falar("Abrindo o meu código, Senhor.")
     abrir_vscode(PASTA)
+
+
+# ------------------------------- GIT (só lê) -------------------------------
+def repositorios():
+    """(nome falado, pasta) dos repositórios conhecidos: PROJETOS, a Iris e o dotfiles."""
+    lista = [(nome_falado(n), pasta_do_projeto(n)) for n in PROJETOS] + [("Iris", PASTA), ("dotfiles", DOTFILES)]
+    return [(n, p) for n, p in lista if os.path.isdir(os.path.join(p, ".git"))]
+
+
+def status_git(pasta):
+    """{'branch', 'mudados', 'enviar', 'baixar'} ou None. Só LÊ: git status sem travar nada."""
+    try:
+        r = subprocess.run(["git", "-C", pasta, "status", "--porcelain=v1", "--branch"], capture_output=True,
+                           text=True, timeout=10, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0", LC_ALL="C"))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    linhas = r.stdout.splitlines()
+    cabeca = linhas[0] if linhas and linhas[0].startswith("##") else ""
+    branch = re.match(r"## (?:No commits yet on )?(\S+?)(?:\.\.\.|\s|$)", cabeca)
+    numero = lambda chave: int(m.group(1)) if (m := re.search(rf"{chave} (\d+)", cabeca)) else 0
+    return {"branch": branch.group(1) if branch else "?", "mudados": len(linhas) - (1 if cabeca else 0),
+            "enviar": numero("ahead"), "baixar": numero("behind")}
+
+
+def frase_status(nome, st):
+    partes = []
+    if st["mudados"]:
+        partes.append(quantos(st["mudados"], "arquivo mudado", "arquivos mudados"))
+    if st["enviar"]:
+        partes.append(quantos(st["enviar"], "commit para enviar", "commits para enviar"))
+    if st["baixar"]:
+        partes.append(quantos(st["baixar"], "commit para baixar", "commits para baixar"))
+    branch = "" if st["branch"] in ("main", "master") else f", na branch {st['branch'].split('/')[-1]}"
+    if not partes:
+        return f"{nome}{branch}: tudo limpo."
+    return f"{nome}{branch}: {', '.join(partes[:-1]) + ' e ' + partes[-1] if len(partes) > 1 else partes[0]}."
+
+
+def status_projetos(qual=None):
+    repos = [(n, p) for n, p in repositorios() if qual is None or n.lower() == qual]
+    if not repos:
+        falar("Senhor, não achei nenhum repositório para olhar.")
+        return
+    sujos, limpos = [], []
+    for nome, pasta in repos:
+        st = status_git(pasta)
+        if st is None:
+            continue
+        print(f"📦 {nome} ({pasta}): {st}")
+        (sujos if st["mudados"] or st["enviar"] or st["baixar"] else limpos).append(frase_status(nome, st))
+    if not sujos and not limpos:
+        falar("Senhor, não consegui ler o git.")
+    elif not sujos:
+        falar("Tudo limpo, Senhor." if qual else "Todos os projetos estão limpos, Senhor.")
+    else:
+        resto = " O resto está limpo." if limpos and qual is None else ""
+        falar(" ".join(sujos) + resto + " É só isso, Senhor.")

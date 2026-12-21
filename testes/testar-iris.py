@@ -463,6 +463,43 @@ cenario("abrir o seu código", [(1, "íris abrir o seu código", .95)], ["Abrind
 cenario("parar o servidor sem servidor", [(1, "íris parar o servidor", .95)],
         ["Senhor, não tem servidor que eu tenha aberto rodando."])
 
+
+
+def _igual(a, b):
+    assert a == b, f"{a!r} != {b!r}"
+
+
+def repo_organizeme(sujo):
+    import subprocess as sp
+    criar_projeto()
+    git = ["git", "-C", PROJ, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    sp.run(["git", "init", "-q", "-b", "main", PROJ], check=True)
+    sp.run(git + ["add", "."], check=True)
+    sp.run(git + ["commit", "-qm", "x"], check=True)
+    if sujo:
+        with open(os.path.join(PROJ, "index.html"), "a") as f:
+            f.write("mudou")
+        with open(os.path.join(PROJ, "novo.js"), "w") as f:
+            f.write("1")
+
+
+def sem_mudar_o_git(ir):
+    antes = sorted(os.listdir(os.path.join(PROJ, ".git")))
+    ir.ouviu([(w, .95) for w in "iris status dos projetos".split()])
+    assert sorted(os.listdir(os.path.join(PROJ, ".git"))) == antes, "o status mexeu na pasta .git"
+
+
+cenario("status do organize me (2 mudados)", [(1, "íris status do organize me", .95)],
+        ["Organize Me: dois arquivos mudados. É só isso, Senhor."], antes=lambda: repo_organizeme(True))
+cenario("status do organize me (limpo)", [(1, "íris status do organize me", .95)], ["Tudo limpo, Senhor."],
+        antes=lambda: repo_organizeme(False))
+cenario("status dos projetos (todos)", [(1, "íris status dos projetos", .95)], ["Organize Me: dois arquivos mudados."],
+        antes=lambda: repo_organizeme(True), saida=["📦 Iris"])
+teste("o status só lê (não mexe no .git)", sem_mudar_o_git)
+teste("frase do status com branch e commits", lambda ir: _igual(
+    I.estudo.frase_status("Iris", {"branch": "jarvis", "mudados": 1, "enviar": 3, "baixar": 0}),
+    "Iris, na branch jarvis: um arquivo mudado e três commits para enviar."))
+
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
     cenario(f, [(1, "íris " + f, .95)], ["Abrindo o Gocine, Senhor."], log_tem=["xdg-open https://web.gocine.app/"])
