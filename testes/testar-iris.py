@@ -33,14 +33,17 @@ def hora(texto):
 resultados = []
 
 
-def falar_falso(texto):
+def falar_falso(texto, lembrar_fala=True):
     """No lugar da voz: só guarda o texto (o teste da voz de verdade fica no fim)."""
     print(f"🔊 {texto}")
     FALAS.append(texto)
+    if lembrar_fala:
+        voz.lembrar(texto)
 
 
 def falar_ingles_falso(texto, devagar=False):
     print(f"🔊 [en] {texto}")
+    voz.lembrar(texto, "en")
     FALAS.append(f"[en{' devagar' if devagar else ''}] {texto}")
 
 
@@ -911,6 +914,35 @@ teste("agenda.exemplo.json é um JSON válido", lambda ir: (
     setattr(I.rotina, "AGENDA", os.path.join(os.path.dirname(AQUI), "agenda.exemplo.json")),
     _igual(I.rotina.agenda_do_dia(datetime(2026, 12, 21)), ["uma lição do freeCodeCamp", "aula na faculdade, às sete da noite"]),
     setattr(I.rotina, "AGENDA", AGENDA_TESTE)))
+
+# =============================== CONVERSA ===============================
+def repete(ir):
+    ir.ouviu([(w, .95) for w in "iris que horas sao".split()])
+    ir.ouviu([(w, .95) for w in "iris abrir youtube".split()])  # "Não entendi" não conta
+    ir.ouviu([("iris", .95)])                                   # "Pode falar" também não
+    ir.ouviu([("repete", 1)])
+    _igual(FALAS[-1], "São vinte e duas horas, Senhor.")
+    ir.ouviu([(w, .95) for w in "iris repete".split()])
+    _igual(FALAS[-1], "São vinte e duas horas, Senhor.")
+
+
+def repete_palavra(ir):
+    ir.ouviu([(w, .95) for w in "iris palavra do dia".split()])
+    antes = list(FALAS)
+    FALAS.clear()
+    ir.ouviu([(w, .95) for w in "iris o que voce disse".split()])
+    _igual(FALAS, antes)
+
+
+teste("repete: a última resposta (pula 'não entendi' e 'pode falar')", repete)
+teste("repete a resposta inteira, com as partes em inglês", repete_palavra)
+cenario("obrigado", [(1, "íris obrigado", .95), (3, "íris valeu", .95)], ["Às ordens, Senhor.", "Disponha, Senhor."])
+cenario("tudo bem", [(1, "íris tudo bem", .95)], ["Tudo ótimo, Senhor. Todos os sistemas funcionando."])
+cenario("quem é você", [(1, "íris quem é você", .95)], ["Eu sou a Iris"])
+cenario("'Iris' e depois 'esquece'", [(1, "íris", .95), (3, "esquece", 1)], ["Pode falar, Senhor.", "Tudo bem, Senhor."],
+        nao_falou=["Não entendi"])
+cenario("ajuda: resumo falado e a lista toda no terminal", [(1, "íris ajuda", .95)], ["Eu sei tocar e pausar música"],
+        saida=["o que a Iris entende", '"me acorda às uma"', "modo_jogo", "tocar <playlist>"])
 
 # =============================== GRAMÁTICA ===============================
 class ModeloFalso:  # conhece todas as palavras

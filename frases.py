@@ -96,6 +96,14 @@ _frases("palavra_do_dia", "palavra do dia", "qual é a palavra do dia", "palavra
 _frases("outra_palavra", "outra palavra", "mais uma palavra", "próxima palavra")
 _frases("repetir_palavra", "repete a palavra", "repetir a palavra", "repete devagar")
 
+# ------------------------------- CONVERSA -------------------------------
+_frases("obrigado", "obrigado", "obrigada", "muito obrigado", "valeu", "obrigado iris", "valeu iris")
+_frases("repetir", "repete", "repete isso", "repetir", "o que você disse", "fala de novo", "fala outra vez")
+_frases("ajuda", "ajuda", "o que você faz", "o que você sabe fazer", "quais são os comandos", "comandos")
+_frases("tudo_bem", "tudo bem", "tudo bem com você", "como você está")
+_frases("quem_sou", "quem é você", "qual é o seu nome", "qual o seu nome")
+_frases("esquece", "esquece", "esquece isso", "deixa pra lá", "nada")
+
 # -------------------------------- TELAS --------------------------------
 _frases("telas", "espelhar tela", "espelhar as telas", arg="espelhar")
 _frases("telas", "estender tela", "estender as telas", arg="estender")

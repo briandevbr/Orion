@@ -43,6 +43,9 @@ Fale sempre "Iris" antes do comando:
   "Iris, bom dia"                 -> hora, data, clima (wttr.in) e a sua agenda (agenda.json). "Boa noite",
                                      de noite: o resumo de amanhã e o despertador. Também: "que horas são",
                                      "que dia é hoje", "previsão do tempo", "vai chover", "agenda"
+  "Iris, ajuda"                   -> o que ela sabe fazer (e a lista completa no terminal)
+  "Iris, repete"                  -> repete a última resposta inteira ("o que você disse")
+  "Iris, obrigado", "tudo bem", "quem é você", "esquece"
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -60,6 +63,7 @@ Os arquivos:
   musica.py    o Spotify e o volume
   estudo.py    modo estudo, pomodoro, projetos, git, leitura em inglês e palavra do dia
   relogio.py   horas por extenso, despertador e tudo o que tem hora marcada
+  conversa.py  obrigado, repete, ajuda e conversa
   sistema.py   desligar, telas e sites
   pc.py        como está o computador, print, faxina e brilho do monitor (modo noite)
   rotina.py    modo jogo, modo cinema, "tô saindo" e "bom dia"
@@ -86,16 +90,18 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # os outros arquivos da Iris moram aqui
 
+import conversa  # noqa: E402
 import estudo  # noqa: E402
 import musica  # noqa: E402
 import pc  # noqa: E402
 import relogio  # noqa: E402
 import rotina  # noqa: E402
 import sistema  # noqa: E402
+import voz  # noqa: E402
 from ajustes import (ABAIXAR_MUSICA, BLOCO, CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA,  # noqa: E402
                      FATOR_ABAIXAR, LOG, MODELO, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
                      VOLUME_DESPERTADOR)
-from frases import WAKE, interpretar, montar_gramatica, normalizar, resposta  # noqa: E402
+from frases import COMANDOS, WAKE, interpretar, montar_gramatica, normalizar, resposta  # noqa: E402
 from voz import apitar, falar  # noqa: E402
 
 # Ações que só rodam depois de um "sim": ação -> (pergunta, o que continua igual se cancelar)
@@ -172,6 +178,12 @@ class Iris:
             "sair": lambda arg: self.ausencia.sair(self.dry_run),
             "voltei": lambda arg: self.ausencia.voltar(),
             "resumo": lambda arg: self.resumo(arg),
+            "obrigado": lambda arg: conversa.obrigado(),
+            "repetir": lambda arg: conversa.repetir(),
+            "ajuda": lambda arg: conversa.ajuda(COMANDOS),
+            "tudo_bem": lambda arg: conversa.tudo_bem(),
+            "quem_sou": lambda arg: conversa.quem_sou(),
+            "esquece": lambda arg: conversa.esquece(),
             "horas": lambda arg: falar(f"{relogio.frase_horas(self.relogio.agora_dt())[:-1]}, Senhor."),
             "data": lambda arg: self.data(),
             "clima": lambda arg: self.clima(amanha=arg),
@@ -198,8 +210,8 @@ class Iris:
             "modo_estudo": lambda arg: estudo.modo_estudo(self.playlists),
         }
 
-    def _falar(self, texto):
-        falar(texto)
+    def _falar(self, texto, lembrar_fala=True):
+        falar(texto, lembrar_fala=lembrar_fala)
         self.limpar_audio()
 
     def _ativa(self, itens):
@@ -248,16 +260,17 @@ class Iris:
         if not resto:
             print("👂 ouvi 'Iris', pode falar...")
             self.estado = "esperando"
-            self._falar("Pode falar, Senhor.")
+            self._falar("Pode falar, Senhor.", lembrar_fala=False)
             self.prazo = self.t + ESPERA_COMANDO
             return
         self.executar(resto)
 
     def executar(self, palavras):
+        voz.nova_resposta()  # o que ela falou antes vira a "resposta anterior" (pro "repete")
         intencao = interpretar(palavras, self.playlists)
         if intencao is None:
             print(f"❓ não entendi: '{' '.join(palavras)}' (nada executado)")
-            self._falar("Não entendi, Senhor.")
+            self._falar("Não entendi, Senhor.", lembrar_fala=False)
             return
         acao, arg = intencao
         print(f"🎯 comando: {acao}{f' {arg}' if arg else ''}")
@@ -277,7 +290,7 @@ class Iris:
         if self.estado == "esperando" and self.t > self.prazo:
             self.estado = "parado"
             print("⌛ nenhum comando depois do 'Iris'")
-            self._falar("Não ouvi o comando, Senhor.")
+            self._falar("Não ouvi o comando, Senhor.", lembrar_fala=False)
             self.som_de_volta(fim_da_conversa=True)
         elif self.estado == "confirmando" and self.t > self.prazo:
             self.estado = "parado"

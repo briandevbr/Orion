@@ -118,10 +118,33 @@ def _falar_espeak(texto, caminho, tocador, vozes, velocidade):
     return False
 
 
-def falar(texto):
+# ------------------- o que a Iris falou (pro "repete") -------------------
+_resposta = []  # [(língua, texto)] da resposta que está sendo falada agora
+_anterior = []  # a resposta anterior completa
+
+
+def lembrar(texto, lingua="pt"):
+    _resposta.append((lingua, texto))
+
+
+def nova_resposta():
+    """Chamado antes de cada comando: a resposta que acabou vira a 'anterior' (se teve alguma)."""
+    if _resposta:
+        _anterior[:] = _resposta
+        _resposta.clear()
+
+
+def resposta_anterior():
+    return list(_anterior)
+
+
+def falar(texto, lembrar_fala=True):
     """Fala com voz feminina: a Kokoro (neural) grava um WAV e o paplay toca.
-    Sem a Kokoro, usa o espeak-ng; sem ele, o spd-say. Sem nada, só mostra no terminal e apita."""
+    Sem a Kokoro, usa o espeak-ng; sem ele, o spd-say. Sem nada, só mostra no terminal e apita.
+    lembrar_fala=False: frases de conversa ("Pode falar", "Não entendi") que o "repete" pula."""
     print(f"🔊 {texto}")
+    if lembrar_fala:
+        lembrar(texto)
     tocador = _tocador()
     caminho = _arquivo("iris-fala.wav")
     if tocador and falar_kokoro(texto, caminho, tocador):
@@ -141,6 +164,7 @@ def falar(texto):
 def falar_ingles(texto, devagar=False):
     """Fala em inglês (Kokoro af_heart; sem ela, espeak-ng en-us). devagar=True pra treinar o ouvido."""
     print(f"🔊 [en] {texto}")
+    lembrar(texto, "en")
     tocador = _tocador()
     caminho = _arquivo("iris-fala.wav")
     if tocador and falar_kokoro(texto, caminho, tocador, voz=VOZ_KOKORO_INGLES, lingua="en-us",
