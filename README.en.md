@@ -50,7 +50,7 @@ A Jarvis-style voice assistant that runs entirely on your Linux PC. Say "Orion, 
 | `ajustes.py` | Everything you can change without touching the rest of the code: "Orion" confidence, voice, weather city, pomodoro times, projects, night mode brightness and more |
 | `frases.py` | The fixed list of phrases → action (with every variation) and the two Vosk grammars: one for commands and one for confirmation |
 | `musica.py` | Spotify over MPRIS (play, pause, next, "what song is this?") and volume through `pactl`, including lowering the music while Orion listens |
-| `voz.py` | The voice: Kokoro (`pf_dora` for Portuguese, `af_heart` for English), with espeak-ng, spd-say and a beep as fallbacks. Keeps the last answer for "repete" ("say it again") |
+| `voz.py` | The voice: Kokoro (`pm_alex` for Portuguese, `af_heart` for English), with espeak-ng, spd-say and a beep as fallbacks. Keeps the last answer for "repete" ("say it again") |
 | `relogio.py` | Alarm, snooze and timed reminders; says times and dates in words |
 | `estudo.py` | Study mode, pomodoro, opening a project with a local server, git status, reading in English and word of the day |
 | `pc.py` | PC health (CPU, memory, temperature, disk, battery), screenshot, cleanup and monitor brightness |
@@ -302,7 +302,7 @@ stateDiagram-v2
 | `ESPERA_CONFIRMA` | `10.0` | Seconds to answer a confirmation |
 | `MICROFONE_LIMPO` | `"iris-microfone"` | PipeWire noise and echo filter input; if it doesn't exist, Orion uses the default microphone |
 | `ABAIXAR_MUSICA` · `FATOR_ABAIXAR` | `True` · `0.3` | Lowers the music to 30% while Orion listens |
-| `VOZ_KOKORO` | `"pf_dora"` | Kokoro voice; `None` uses espeak-ng |
+| `VOZ_KOKORO` | `"pm_alex"` | Kokoro voice (male; `"pf_dora"` is the female one); `None` uses espeak-ng |
 | `CIDADE` | `""` | Weather city, e.g. `"Recife"`; empty = wttr.in figures it out from your connection |
 | `PROJETOS` · `PASTA_PROJETOS` | `organize me` · `~/Documents/projetos` | Projects for "abrir" and "status" |
 | `POMODORO_FOCO` · `POMODORO_PAUSA` | `25` · `5` | Pomodoro minutes |

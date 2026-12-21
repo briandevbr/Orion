@@ -33,7 +33,7 @@ FATOR_ABAIXAR = 0.3       # 0.3 = a música fica em 30% do volume dela enquanto 
 # --------------------------------- VOZ ---------------------------------
 VOZ = None                # ex.: "mb-br4" ou "pt-br+f3". None = a melhor voz feminina instalada
 VELOCIDADE_VOZ = 160      # palavras por minuto
-VOZ_KOKORO = "pf_dora"    # voz neural feminina da Kokoro (pasta kokoro/). None = não usar a Kokoro
+VOZ_KOKORO = "pm_alex"    # voz neural masculina da Kokoro (a feminina é "pf_dora"). None = não usar a Kokoro
 VELOCIDADE_KOKORO = 1.0   # 1.0 = normal; 1.2 = mais rápida
 
 # ----------------------------- APPS E SITES -----------------------------

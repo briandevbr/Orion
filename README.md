@@ -47,7 +47,7 @@ Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala 
 | `ajustes.py` | Tudo o que dá pra mudar sem mexer no resto do código: confiança do "Orion", voz, cidade do clima, tempos do pomodoro, projetos, brilho do modo noite e outros |
 | `frases.py` | A lista fixa de frases → ação (com todas as variações) e as duas gramáticas do Vosk: a dos comandos e a da confirmação |
 | `musica.py` | Spotify pelo MPRIS (tocar, pausar, próxima, "que música é essa?") e volume pelo `pactl`, inclusive abaixar a música enquanto o Orion te ouve |
-| `voz.py` | A voz: Kokoro (`pf_dora` em português, `af_heart` em inglês), com espeak-ng, spd-say e bipe de reserva. Guarda a última resposta pro "repete" |
+| `voz.py` | A voz: Kokoro (`pm_alex` em português, `af_heart` em inglês), com espeak-ng, spd-say e bipe de reserva. Guarda a última resposta pro "repete" |
 | `relogio.py` | Despertador, soneca e avisos com hora marcada; fala horas e datas por extenso |
 | `estudo.py` | Modo estudo, pomodoro, abrir projeto com servidor local, status do git, leitura em inglês e palavra do dia |
 | `pc.py` | Saúde do PC (CPU, memória, temperatura, disco, bateria), print, faxina e brilho do monitor |
@@ -299,7 +299,7 @@ stateDiagram-v2
 | `ESPERA_CONFIRMA` | `10.0` | Segundos pra responder na confirmação |
 | `MICROFONE_LIMPO` | `"iris-microfone"` | Entrada do filtro de ruído e eco do PipeWire; se ela não existir, o Orion usa o microfone padrão |
 | `ABAIXAR_MUSICA` · `FATOR_ABAIXAR` | `True` · `0.3` | Abaixa a música pra 30% enquanto o Orion te ouve |
-| `VOZ_KOKORO` | `"pf_dora"` | Voz da Kokoro; `None` usa o espeak-ng |
+| `VOZ_KOKORO` | `"pm_alex"` | Voz da Kokoro (masculina; `"pf_dora"` é a feminina); `None` usa o espeak-ng |
 | `CIDADE` | `""` | Cidade do clima, ex. `"Recife"`; vazio = o wttr.in descobre pela sua internet |
 | `PROJETOS` · `PASTA_PROJETOS` | `organize me` · `~/Documents/projetos` | Projetos do "abrir" e do "status" |
 | `POMODORO_FOCO` · `POMODORO_PAUSA` | `25` · `5` | Minutos do pomodoro |

@@ -1,5 +1,5 @@
 """
-Voz do Orion: a Kokoro (neural, feminina) fala e o paplay toca.
+Voz do Orion: a Kokoro (neural, masculina: VOZ_KOKORO) fala e o paplay toca.
 Sem a Kokoro, usa o espeak-ng; sem ele, o spd-say. Sem nada, só mostra no terminal e apita.
 """
 
@@ -139,7 +139,7 @@ def resposta_anterior():
 
 
 def falar(texto, lembrar_fala=True):
-    """Fala com voz feminina: a Kokoro (neural) grava um WAV e o paplay toca.
+    """Fala com a voz da Kokoro (neural): ela grava um WAV e o paplay toca.
     Sem a Kokoro, usa o espeak-ng; sem ele, o spd-say. Sem nada, só mostra no terminal e apita.
     lembrar_fala=False: frases de conversa ("Pode falar", "Não entendi") que o "repete" pula."""
     print(f"🔊 {texto}")
