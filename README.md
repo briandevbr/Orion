@@ -10,7 +10,7 @@
 
 [![Status](https://img.shields.io/badge/status-em%20evolu%C3%A7%C3%A3o-orange?style=flat-square)](#️-comandos-de-voz)
 [![Áudio](https://img.shields.io/badge/%C3%A1udio-100%25%20local-2F81F7?style=flat-square)](#-segurança)
-[![Testes](https://img.shields.io/badge/testes-186%20passando-3FB950?style=flat-square)](#-testes)
+[![Testes](https://img.shields.io/badge/testes-191%20passando-3FB950?style=flat-square)](#-testes)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-yellow?style=flat-square)](./LICENSE)
 
 `Python · Vosk offline + voz Kokoro + Spotify via D-Bus · MIT`
@@ -218,7 +218,7 @@ flowchart LR
 
 <sub>Toda fala percorre esse caminho, da esquerda pra direita. O que não bate com a lista para no Vosk (vira `[unk]`) ou na checagem do "Íris".</sub>
 
-**Ouvir:** o `iris.py` lê o microfone padrão em pedaços de 0,125 s com o `parec` (PipeWire ou PulseAudio) ou, se ele não existir, com o `arecord`.
+**Ouvir:** o `iris.py` lê o microfone padrão em pedaços de 0,125 s com o `parec` (PipeWire ou PulseAudio) ou, se ele não existir, com o `arecord`. Se existir a entrada `iris-microfone`, um filtro opcional do PipeWire que tira ruído e eco, o `parec` lê dela e avisa com "🎤 usando o Microfone limpo".
 
 **Abaixar a música:** no meio da fala, assim que o "Íris" aparece no resultado parcial do Vosk, ela abaixa os outros sons (Spotify, vídeos) pelo `pactl` e devolve o volume no fim da conversa.
 
@@ -290,6 +290,7 @@ stateDiagram-v2
 | `CONFIANCA_MINIMA` | `0.70` | Confiança mínima do "Íris" (0 a 1) |
 | `ESPERA_COMANDO` | `5.0` | Segundos esperando o comando depois de um "Iris" sozinho |
 | `ESPERA_CONFIRMA` | `10.0` | Segundos pra responder na confirmação |
+| `MICROFONE_LIMPO` | `"iris-microfone"` | Entrada do filtro de ruído e eco do PipeWire; se ela não existir, a Iris usa o microfone padrão |
 | `ABAIXAR_MUSICA` · `FATOR_ABAIXAR` | `True` · `0.3` | Abaixa a música pra 30% enquanto a Iris te ouve |
 | `VOZ_KOKORO` | `"pf_dora"` | Voz da Kokoro; `None` usa o espeak-ng |
 | `CIDADE` | `""` | Cidade do clima, ex. `"Recife"`; vazio = o wttr.in descobre pela sua internet |
@@ -412,7 +413,7 @@ Iniciada pelo login, sem terminal, a Iris escreve tudo no `iris.log`. Pra parar:
 bash testes/rodar-testes.sh
 ```
 
-São 186 testes que rodam em menos de um minuto e não mexem no PC. O `rodar-testes.sh` põe os programas falsos de `testes/falsos/bin` na frente do `PATH`: o `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros só anotam o que receberam. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
+São 191 testes que rodam em menos de um minuto e não mexem no PC. O `rodar-testes.sh` põe os programas falsos de `testes/falsos/bin` na frente do `PATH`: o `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros só anotam o que receberam. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
 
 ---
 

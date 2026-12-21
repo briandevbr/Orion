@@ -10,7 +10,7 @@
 
 [![Status](https://img.shields.io/badge/status-evolving-orange?style=flat-square)](#️-voice-commands)
 [![Audio](https://img.shields.io/badge/audio-100%25%20local-2F81F7?style=flat-square)](#-security)
-[![Tests](https://img.shields.io/badge/tests-186%20passing-3FB950?style=flat-square)](#-tests)
+[![Tests](https://img.shields.io/badge/tests-191%20passing-3FB950?style=flat-square)](#-tests)
 [![License](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](./LICENSE)
 
 `Python · offline Vosk + Kokoro voice + Spotify via D-Bus · MIT`
@@ -221,7 +221,7 @@ flowchart LR
 
 <sub>Every utterance takes this path, left to right. Anything that doesn't match the list stops at Vosk (it becomes `[unk]`) or at the "Íris" check.</sub>
 
-**Listening:** `iris.py` reads the default microphone in 0.125 s chunks with `parec` (PipeWire or PulseAudio) or, if it's missing, with `arecord`.
+**Listening:** `iris.py` reads the default microphone in 0.125 s chunks with `parec` (PipeWire or PulseAudio) or, if it's missing, with `arecord`. If there's an `iris-microfone` input, an optional PipeWire filter that removes noise and echo, `parec` reads from it and says "🎤 usando o Microfone limpo" ("using the clean microphone").
 
 **Lowering the music:** mid-sentence, as soon as "Íris" shows up in Vosk's partial result, it lowers the other sounds (Spotify, videos) through `pactl` and restores the volume when the conversation ends.
 
@@ -293,6 +293,7 @@ stateDiagram-v2
 | `CONFIANCA_MINIMA` | `0.70` | Minimum confidence for "Íris" (0 to 1) |
 | `ESPERA_COMANDO` | `5.0` | Seconds waiting for the command after a lone "Iris" |
 | `ESPERA_CONFIRMA` | `10.0` | Seconds to answer a confirmation |
+| `MICROFONE_LIMPO` | `"iris-microfone"` | PipeWire noise and echo filter input; if it doesn't exist, Iris uses the default microphone |
 | `ABAIXAR_MUSICA` · `FATOR_ABAIXAR` | `True` · `0.3` | Lowers the music to 30% while Iris listens |
 | `VOZ_KOKORO` | `"pf_dora"` | Kokoro voice; `None` uses espeak-ng |
 | `CIDADE` | `""` | Weather city, e.g. `"Recife"`; empty = wttr.in figures it out from your connection |
@@ -415,7 +416,7 @@ When started by login, with no terminal, Iris writes everything to `iris.log`. T
 bash testes/rodar-testes.sh
 ```
 
-186 tests that run in under a minute and don't touch the PC. `rodar-testes.sh` puts the fake programs from `testes/falsos/bin` at the front of `PATH`: `systemctl`, `pactl`, `dbus-send` (Spotify), `ddcutil` and the others only record what they received. A fake clock tests the alarm and the pomodoro without waiting, and a fake local server answers in place of wttr.in. At the end, the test checks that the Vosk model knows every word in the phrases and that the voice produces audio.
+191 tests that run in under a minute and don't touch the PC. `rodar-testes.sh` puts the fake programs from `testes/falsos/bin` at the front of `PATH`: `systemctl`, `pactl`, `dbus-send` (Spotify), `ddcutil` and the others only record what they received. A fake clock tests the alarm and the pomodoro without waiting, and a fake local server answers in place of wttr.in. At the end, the test checks that the Vosk model knows every word in the phrases and that the voice produces audio.
 
 ---
 

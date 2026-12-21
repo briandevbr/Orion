@@ -17,6 +17,7 @@ USAR_GRAMATICA = True     # True = só reconhece as frases da lista (mais leve e
 CONFIANCA_MINIMA = 0.70   # confiança mínima (0 a 1) da palavra "Iris" pra ativar
 ESPERA_COMANDO = 5.0      # segundos esperando o comando depois de um "Iris" sozinho
 ESPERA_CONFIRMA = 10.0    # segundos esperando "sim" ou "não" nos comandos que pedem confirmação
+MICROFONE_LIMPO = "iris-microfone"  # entrada do filtro do PipeWire (sem ruído e sem eco). Sem ela, o padrão
 ABAIXAR_MUSICA = True     # abaixa a música (e vídeos) assim que ouve "Iris", e devolve no fim da conversa
 FATOR_ABAIXAR = 0.3       # 0.3 = a música fica em 30% do volume dela enquanto a Iris ouve e fala
 

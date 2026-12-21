@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # FALSO: finge o som do PC. Volume em $IRIS_FAKES/volume, mudo em $IRIS_FAKES/mudo (yes/no),
-# programas tocando em $IRIS_FAKES/sink-inputs.json.
+# programas tocando em $IRIS_FAKES/sink-inputs.json, entradas de som em $IRIS_FAKES/fontes.
 F=${IRIS_FAKES:?}
 echo "pactl $*" >> "$F/log"
 V=$(cat "$F/volume" 2> /dev/null || echo 50)
@@ -11,6 +11,7 @@ case "$1" in
     get-sink-mute) echo "Mute: $M" ;;
     set-sink-mute) if [ "$3" = 1 ]; then echo yes > "$F/mudo"; else echo no > "$F/mudo"; fi ;;
     -f) cat "$F/sink-inputs.json" 2> /dev/null || echo '[]' ;;
+    list) cat "$F/fontes" 2> /dev/null || exit 1 ;;   # "pactl list short sources"; sem o arquivo = erro
     set-sink-input-volume) : ;;
     *) exit 1 ;;
 esac

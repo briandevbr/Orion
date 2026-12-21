@@ -99,7 +99,7 @@ import rotina  # noqa: E402
 import sistema  # noqa: E402
 import voz  # noqa: E402
 from ajustes import (ABAIXAR_MUSICA, BLOCO, CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA,  # noqa: E402
-                     FATOR_ABAIXAR, LOG, MODELO, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
+                     FATOR_ABAIXAR, LOG, MICROFONE_LIMPO, MODELO, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
                      VOLUME_DESPERTADOR)
 from frases import (COMANDOS, WAKE, gramatica_confirmacao, interpretar, montar_gramatica, normalizar,  # noqa: E402
                     resposta)
@@ -438,8 +438,19 @@ class Iris:
 
 
 # ------------------------------ ENTRADA DE ÁUDIO ------------------------------
+def microfone_limpo_existe():
+    """True se o filtro do PipeWire criou a entrada MICROFONE_LIMPO. Qualquer erro = False (microfone padrão)."""
+    try:
+        r = subprocess.run(["pactl", "list", "short", "sources"], capture_output=True, text=True, timeout=5,
+                           env=dict(os.environ, LC_ALL="C"))
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0 and any(linha.split()[1:2] == [MICROFONE_LIMPO] for linha in r.stdout.splitlines())
+
+
 class Microfone:
-    """Lê o microfone padrão com parec (PipeWire/PulseAudio) ou arecord. Nada sai do PC."""
+    """Lê o microfone com parec (PipeWire/PulseAudio) ou arecord. Nada sai do PC.
+    Se o filtro do PipeWire existir, o parec lê o Microfone limpo (sem ruído e sem eco)."""
 
     def __init__(self):
         self.fila = queue.Queue()
@@ -450,8 +461,15 @@ class Microfone:
         else:
             sys.exit("✗ Não achei 'parec' nem 'arecord' pra ler o microfone.")
 
+    def comando(self):
+        """Confere o filtro a cada abertura: no login, ele pode subir depois da Iris."""
+        if self.cmd[0] == "parec" and MICROFONE_LIMPO and microfone_limpo_existe():
+            print("🎤 usando o Microfone limpo (Iris): sem ruído e sem eco")
+            return self.cmd + [f"--device={MICROFONE_LIMPO}"]
+        return self.cmd
+
     def _abrir(self):
-        self.proc = subprocess.Popen(self.cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.proc = subprocess.Popen(self.comando(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         threading.Thread(target=self._ler, args=(self.proc,), daemon=True).start()
 
     def _ler(self, proc):

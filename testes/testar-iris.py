@@ -944,6 +944,42 @@ cenario("'Iris' e depois 'esquece'", [(1, "íris", .95), (3, "esquece", 1)], ["P
 cenario("ajuda: resumo falado e a lista toda no terminal", [(1, "íris ajuda", .95)], ["Eu sei tocar e pausar música"],
         saida=["o que a Iris entende", '"me acorda às uma"', "modo_jogo", "tocar <playlist>"])
 
+# ============================ MICROFONE LIMPO ============================
+PAREC = ["parec", "--format=s16le", "--rate=16000", "--channels=1", "--latency-msec=100"]
+PADRAO = "37\talsa_input.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts32le 2ch 48000Hz\tSUSPENDED\n"
+LIMPO = "38\tiris-microfone\tPipeWire\tfloat32le 2ch 48000Hz\tSUSPENDED\n"
+
+
+def comando_do_microfone(fontes, base=PAREC):
+    """O comando que a Iris usaria, com estas entradas de som (None = o pactl dá erro)."""
+    if fontes is None:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(os.path.join(FAKES, "fontes"))
+    else:
+        arquivo("fontes", fontes)
+    mic = I.Microfone.__new__(I.Microfone)  # sem abrir o parec de verdade
+    mic.cmd = list(base)
+    saida = io.StringIO()
+    with contextlib.redirect_stdout(saida):
+        cmd = mic.comando()
+    return cmd, saida.getvalue()
+
+
+cmd, saida = comando_do_microfone(PADRAO + LIMPO)
+conferir("microfone limpo: o parec lê o iris-microfone",
+         [] if cmd == PAREC + ["--device=iris-microfone"] and "Microfone limpo" in saida else [f"{cmd} {saida!r}"])
+cmd, saida = comando_do_microfone(PADRAO)
+conferir("sem o filtro: microfone padrão, sem aviso", [] if cmd == PAREC and not saida else [f"{cmd} {saida!r}"])
+cmd, _ = comando_do_microfone(PADRAO + LIMPO.replace("iris-microfone", "iris-microfone-velho"))
+conferir("nome só parecido não vale", [] if cmd == PAREC else [str(cmd)])
+cmd, _ = comando_do_microfone(None)
+conferir("pactl com erro: microfone padrão", [] if cmd == PAREC else [str(cmd)])
+ARECORD = ["arecord", "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"]
+cmd, _ = comando_do_microfone(PADRAO + LIMPO, base=ARECORD)
+conferir("com arecord: não mexe no comando", [] if cmd == ARECORD else [str(cmd)])
+os.remove(os.path.join(FAKES, "fontes"))
+
+
 # =============================== GRAMÁTICA ===============================
 class ModeloFalso:  # conhece todas as palavras
     def vosk_model_find_word(self, palavra):
