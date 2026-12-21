@@ -273,3 +273,36 @@ def tirar_mudo():
         falar("Som de volta, Senhor.")
     else:
         falar("Senhor, não consegui tirar do mudo.")
+
+
+# ------------------------- ABAIXAR A MÚSICA QUANDO CHAMAM A IRIS -------------------------
+PROPRIOS = {"paplay", "pw-play", "pw-cat", "aplay", "spd-say", "speech-dispatcher"}  # a voz da própria Iris
+
+
+def abaixar(fator):
+    """Abaixa tudo o que está tocando (Spotify, vídeo no Chrome...). Devolve [(índice, volumes)] pra devolver depois."""
+    ok, out = _pactl("-f", "json", "list", "sink-inputs")
+    try:
+        sons = json.loads(out) if ok else []
+    except ValueError:
+        return []
+    abaixados = []
+    for som in sons if isinstance(sons, list) else []:
+        programa = som.get("properties", {}).get("application.process.binary", "")
+        canais = [c.get("value") for c in som.get("volume", {}).values() if isinstance(c, dict)]
+        if programa in PROPRIOS or som.get("corked") or som.get("mute") or not canais \
+                or not all(isinstance(v, int) for v in canais):
+            continue  # a voz da Iris, som pausado ou no mudo: deixa quieto
+        if _pactl("set-sink-input-volume", str(som["index"]), *[str(int(v * fator)) for v in canais])[0]:
+            abaixados.append((som["index"], canais))
+    if abaixados:
+        print(f"🔉 abaixei {len(abaixados)} som(ns) enquanto ouço")
+    return abaixados
+
+
+def devolver(abaixados):
+    """Volta cada som pro volume que ele tinha antes do 'Iris'."""
+    for indice, canais in abaixados:
+        _pactl("set-sink-input-volume", str(indice), *map(str, canais))
+    if abaixados:
+        print("🔊 som de volta ao normal")

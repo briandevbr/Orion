@@ -17,7 +17,8 @@ Fale sempre "Iris" antes do comando:
   "Iris, abrir filmes"            -> abre o Gocine no navegador ("abrir séries" e "abrir cinema" também)
 A lista completa de frases fica no frases.py.
 
-A Iris fala, com voz feminina, tudo o que vai fazer.
+A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
+(e vídeos) e devolve o volume no fim da conversa (ABAIXAR_MUSICA no ajustes.py).
 
 Segurança: o texto reconhecido NUNCA vira comando de shell. Ele só escolhe
 uma ação de uma lista fixa (ver frases.py e Iris.acoes). Fora da lista = "não entendi".
@@ -54,8 +55,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # os outros arqu
 
 import musica  # noqa: E402
 import sistema  # noqa: E402
-from ajustes import (BLOCO, CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA, LOG, MODELO,  # noqa: E402
-                     TAXA, USAR_GRAMATICA)
+from ajustes import (ABAIXAR_MUSICA, BLOCO, CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA,  # noqa: E402
+                     FATOR_ABAIXAR, LOG, MODELO, TAXA, USAR_GRAMATICA)
 from frases import WAKE, interpretar, montar_gramatica, normalizar, resposta  # noqa: E402
 from voz import falar  # noqa: E402
 
@@ -89,6 +90,8 @@ class Iris:
         self.prazo = 0.0
         self.t = 0.0                      # tempo de áudio já ouvido (s)
         self.falas = self.ativacoes = 0
+        self.abaixados = []               # sons abaixados enquanto ela ouve (ver ABAIXAR_MUSICA)
+        self.abaixou_em = 0.0
 
     def acoes(self):
         """Ação -> o que fazer. É a ÚNICA ponte entre o que foi ouvido e o que roda no PC."""
@@ -189,10 +192,31 @@ class Iris:
             self.estado = "parado"
             print("⌛ nenhum comando depois do 'Iris'")
             self._falar("Não ouvi o comando, Senhor.")
+            self.som_de_volta(fim_da_conversa=True)
         elif self.estado == "confirmando" and self.t > self.prazo:
             self.estado = "parado"
             print(f"⌛ {ESPERA_CONFIRMA:.0f} s sem resposta: {self.pendente[0]} cancelado")
             self._falar(f"Sem resposta, Senhor. {CONFIRMAR[self.pendente[0]][1]}")
+            self.som_de_volta(fim_da_conversa=True)
+
+    # ---------- abaixar a música assim que ouve "Iris" (antes mesmo de você terminar a frase) ----------
+    def parcial(self, js):
+        """Resultado parcial do Vosk. Se começa com 'Iris', abaixa o que está tocando."""
+        if not ABAIXAR_MUSICA or self.so_ouvir or self.abaixados or self.estado != "parado":
+            return
+        try:
+            texto = json.loads(js).get("partial", "")
+        except ValueError:
+            return
+        if normalizar(texto).split()[:1] == [WAKE]:
+            self.abaixados = musica.abaixar(FATOR_ABAIXAR)
+            self.abaixou_em = self.t
+
+    def som_de_volta(self, fim_da_conversa=False):
+        """Devolve o volume quando a conversa acaba, ou depois de 10 s se o 'Iris' foi alarme falso."""
+        if self.abaixados and self.estado == "parado" and (fim_da_conversa or self.t - self.abaixou_em > 10):
+            musica.devolver(self.abaixados)
+            self.abaixados = []
 
 
 # ------------------------------ ENTRADA DE ÁUDIO ------------------------------
@@ -272,7 +296,11 @@ def rodar(fonte, rec, iris):
             if iris.so_ouvir and json.loads(resultado).get("text") and not ler_resultado(resultado):
                 print(f"[{iris.t:7.1f}s] [unk]  → ouviu som, mas não bateu com nenhuma frase da lista")
             iris.ouviu(ler_resultado(resultado))
+            iris.som_de_volta(fim_da_conversa=True)
+        else:
+            iris.parcial(rec.PartialResult())
         iris.passou_tempo()
+        iris.som_de_volta()
     iris.ouviu(ler_resultado(rec.FinalResult()))
 
 
@@ -323,6 +351,8 @@ def main():
         rodar(fonte, rec, iris)
     except KeyboardInterrupt:
         print("\n👋 Iris desligada.")
+    finally:
+        musica.devolver(iris.abaixados)  # nunca deixa a música abaixada
 
 
 if __name__ == "__main__":

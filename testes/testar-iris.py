@@ -7,6 +7,7 @@ o que ela respondeu (as falas), o que mostrou no terminal e o que os programas f
 
 import contextlib
 import io
+import json
 import os
 import sys
 import time
@@ -170,6 +171,101 @@ cenario_estado("volume tira do mudo", [(1, "íris volume vinte", .95)], ["Volume
                ("mudo", "no"), antes=lambda: arquivo("mudo", "yes"))
 cenario("sem pactl: avisa", [(1, "íris volume trinta", .95)], ["Senhor, não consegui mudar o volume."],
         ambiente={"PATH": "/usr/bin:/bin"})
+
+# ==================== ABAIXAR A MÚSICA QUANDO CHAMA "IRIS" ====================
+SONS = json.dumps([
+    {"index": 42, "corked": False, "mute": False, "properties": {"application.process.binary": "spotify"},
+     "volume": {"front-left": {"value": 65536, "value_percent": "100%"},
+                "front-right": {"value": 60000, "value_percent": "92%"}}},
+    {"index": 43, "corked": False, "mute": False, "properties": {"application.process.binary": "paplay"},
+     "volume": {"mono": {"value": 65536, "value_percent": "100%"}}},
+    {"index": 44, "corked": True, "mute": False, "properties": {"application.process.binary": "chrome"},
+     "volume": {"mono": {"value": 65536, "value_percent": "100%"}}},
+])
+ABAIXA, DEVOLVE = "set-sink-input-volume 42 19660 18000", "set-sink-input-volume 42 65536 60000"
+PARCIAL = '{"partial": "íris"}'
+
+
+def teste(nome, funcao, **kw):
+    """Cenário livre: a função recebe a Iris e levanta AssertionError se algo deu errado."""
+    erro = []
+
+    def depois(ir):
+        try:
+            funcao(ir)
+        except AssertionError as e:
+            erro.append(str(e))
+    cenario(nome, [], depois=depois, antes=lambda: arquivo("sink-inputs.json", SONS), **kw)
+    if erro:
+        resultados[-1] = (nome, erro)
+        print(f"     ❌ {erro[0]}")
+
+
+def _sem(trecho):
+    assert trecho not in log(), f"não devia ter: {trecho}"
+
+
+def _com(trecho):
+    assert trecho in log(), f"faltou: {trecho}"
+
+
+def comando_inteiro(ir):
+    ir.t = 1
+    ir.parcial(PARCIAL)
+    assert ABAIXA in log(), "não abaixou o Spotify no 'íris' parcial"
+    assert "set-sink-input-volume 43" not in log(), "abaixou a voz da própria Iris"
+    assert "set-sink-input-volume 44" not in log(), "mexeu num som pausado"
+    ir.ouviu([("iris", .95), ("pausar", 1)])
+    ir.som_de_volta(fim_da_conversa=True)
+    assert DEVOLVE in log(), "não devolveu o volume no fim"
+
+
+def iris_sozinha(ir):
+    ir.t = 1
+    ir.parcial(PARCIAL)
+    ir.ouviu([("iris", .95)])
+    ir.som_de_volta(fim_da_conversa=True)
+    assert DEVOLVE not in log(), "devolveu o volume antes do comando"
+    ir.parcial(PARCIAL)
+    assert log().count("set-sink-input-volume 42") == 1, "abaixou duas vezes"
+    ir.t = 3
+    ir.ouviu([("pausar", 1)])
+    ir.som_de_volta(fim_da_conversa=True)
+    assert DEVOLVE in log(), "não devolveu depois do comando"
+
+
+def alarme_falso(ir):
+    ir.t = 1
+    ir.parcial(PARCIAL)
+    ir.t = 5
+    ir.som_de_volta()
+    assert DEVOLVE not in log(), "devolveu cedo demais"
+    ir.t = 12
+    ir.som_de_volta()
+    assert DEVOLVE in log(), "ficou abaixado pra sempre"
+
+
+def no_diagnostico(ir):
+    ir.so_ouvir = True
+    ir.parcial(PARCIAL)
+    assert "set-sink-input-volume" not in log(), "o --ouvir não pode mexer em nada"
+
+
+def outra_palavra(ir):
+    ir.parcial('{"partial": "tocar"}')
+    assert "set-sink-input-volume" not in log(), "abaixou sem ouvir 'íris'"
+
+
+teste("abaixa no 'íris' e devolve no fim do comando", comando_inteiro, falou=["Música pausada, Senhor."])
+teste("'íris' sozinha: continua abaixado até o comando", iris_sozinha, falou=["Pode falar, Senhor."])
+teste("'íris' que não virou frase: devolve depois de 10 s", alarme_falso)
+teste("--ouvir não abaixa nada", no_diagnostico)
+teste("sem 'íris' não abaixa", outra_palavra)
+teste("confirmação: só devolve depois da resposta", lambda ir: (
+    ir.parcial(PARCIAL), ir.ouviu([("iris", .95), ("desligar", 1), ("o", 1), ("computador", 1)]),
+    ir.som_de_volta(fim_da_conversa=True), _sem(DEVOLVE),
+    setattr(ir, "t", 3), ir.ouviu([("nao", 1)]), ir.som_de_volta(fim_da_conversa=True), _com(DEVOLVE)))
+
 
 # ============================ FILMES E TELAS ============================
 for f in ("abrir filmes", "abrir séries", "abrir cinema"):
