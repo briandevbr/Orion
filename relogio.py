@@ -65,6 +65,19 @@ def quando_falado(alvo, agora):
     return f"{dia}, {as_horas(alvo.hour, alvo.minute)}"
 
 
+def duracao_falada(segundos):
+    """9000 -> 'duas horas e trinta minutos'; 90060 -> 'um dia, uma hora e um minuto'."""
+    dias, resto = divmod(int(segundos), 86400)
+    horas, minutos = resto // 3600, resto % 3600 // 60
+    partes = []
+    for n, um, varios in ((dias, "dia", "dias"), (horas, "hora", "horas"), (minutos, "minuto", "minutos")):
+        if n:
+            partes.append(f"{extenso(n, feminino=um == 'hora') if n <= 100 else n} {um if n == 1 else varios}")
+    if not partes:
+        return "menos de um minuto"
+    return " e ".join([", ".join(partes[:-1]), partes[-1]]) if len(partes) > 1 else partes[0]
+
+
 def proximo_horario(hora, minuto, periodo, agora):
     """'Às seis' -> o próximo 6:00 (da manhã ou da tarde, o que vier primeiro).
     periodo 'manha', 'tarde' ou 'noite' escolhe um dos dois."""

@@ -8,6 +8,7 @@ import subprocess
 import musica
 import sistema
 from ajustes import FECHAR_NO_MODO_JOGO, MINECRAFT_CMD, SITE_FILMES
+from relogio import duracao_falada
 from voz import falar
 
 
@@ -82,3 +83,34 @@ def modo_cinema(dry_run):
     falar("Modo cinema, Senhor. Música pausada, só o monitor ligado e o Gocine abrindo. Bom filme.")
     sistema.mudar_telas("monitor", dry_run, falando=False)
     sistema.abrir_site(SITE_FILMES, None)
+
+
+# ------------------------------ TÔ SAINDO / VOLTEI ------------------------------
+class Ausencia:
+    """'Tô saindo': pausa a música e tranca a tela. 'Voltei': diz quanto tempo você ficou fora
+    e solta a música de novo, se ela estava tocando."""
+
+    def __init__(self, relogio):
+        self.relogio = relogio
+        self.saiu_em = None
+        self.tocava = False
+
+    def sair(self, dry_run):
+        self.tocava = musica.tocando()
+        if self.tocava:
+            musica.pausar(falando=False)
+        self.saiu_em = self.relogio.agora()
+        falar("Até mais, Senhor. Vou trancar a tela, e o monitor apaga sozinho daqui a pouco. "
+              "Quando voltar, diga Iris, voltei.")
+        sistema.bloquear(dry_run, falando=False)
+
+    def voltar(self):
+        if self.saiu_em is None:
+            falar("Bem-vindo, Senhor.")
+            return
+        fora = duracao_falada(self.relogio.agora() - self.saiu_em)
+        self.saiu_em = None
+        falar(f"Bem-vindo de volta, Senhor. Você ficou fora {fora}.")
+        if self.tocava:
+            self.tocava = False
+            musica.continuar()

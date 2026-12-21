@@ -12,6 +12,7 @@ import time
 
 import musica
 from ajustes import BRILHO_DIA, BRILHO_NOITE, MONITOR_DDC, VOLUME_NOITE
+from relogio import duracao_falada
 from voz import falar
 
 RAIZ = os.environ.get("IRIS_RAIZ", "/")  # nos testes: um /proc e um /sys falsos
@@ -97,21 +98,10 @@ def disco_livre():
 
 def ligado_ha():
     """'três horas e vinte minutos' desde que o PC ligou."""
-    from relogio import extenso
     try:
-        segundos = int(float(_ler("/proc/uptime").split()[0]))
+        return duracao_falada(float(_ler("/proc/uptime").split()[0]))
     except (IndexError, ValueError):
         return None
-    dias, resto = divmod(segundos, 86400)
-    horas, minutos = resto // 3600, resto % 3600 // 60
-    partes = []
-    for n, um, varios in ((dias, "dia", "dias"), (horas, "hora", "horas"), (minutos, "minuto", "minutos")):
-        if n:
-            feminino = um == "hora"
-            partes.append(f"{extenso(n, feminino) if n <= 100 else n} {um if n == 1 else varios}")
-    if not partes:
-        return "menos de um minuto"
-    return " e ".join([", ".join(partes[:-1]), partes[-1]]) if len(partes) > 1 else partes[0]
 
 
 def bateria():

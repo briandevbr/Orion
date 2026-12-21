@@ -108,6 +108,8 @@ _frases("filmes", "abrir filmes", "abrir séries", "abrir cinema")
 # -------------------------------- LAZER --------------------------------
 _frases("modo_jogo", "modo jogo", "vamos jogar", "bora jogar", "hora de jogar")
 _frases("modo_cinema", "modo cinema", "modo filme", "hora do filme", "vamos ver um filme")
+_frases("sair", "tô saindo", "estou saindo", "vou sair", "já volto", "fui", "tchau", "até mais")
+_frases("voltei", "voltei", "cheguei", "já voltei", "estou de volta", "tô de volta")
 _frases("minecraft", "abrir maine craft", "abrir o maine craft", "jogar maine craft")
 
 # --------------------------------- PC ----------------------------------

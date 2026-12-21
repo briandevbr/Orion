@@ -38,6 +38,8 @@ Fale sempre "Iris" antes do comando:
   "Iris, modo jogo"               -> pergunta, e no "sim" fecha o VS Code e o Chrome e abre o Minecraft
                                      ("vamos jogar"; "abrir maine craft" só abre o jogo)
   "Iris, modo cinema"             -> pausa a música, deixa só o monitor e abre o Gocine ("hora do filme")
+  "Iris, tô saindo"               -> pausa a música e tranca a tela ("fui", "tchau"). "Iris, voltei" diz
+                                     quanto tempo você ficou fora e solta a música de novo
 A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer. Quando ouve "Iris", ela abaixa a música
@@ -134,6 +136,7 @@ class Iris:
         self.relogio = relogio.Relogio(agora)  # despertador, pomodoro e avisos (hora de verdade)
         self.despertou_em = None          # quando o despertador tocou (pra soneca)
         self.pomodoro = estudo.Pomodoro(self.relogio)
+        self.ausencia = rotina.Ausencia(self.relogio)
         self.palavras = estudo.Palavras(hoje=lambda: self.relogio.agora_dt().date())
 
     def acoes(self):
@@ -163,6 +166,8 @@ class Iris:
             "modo_jogo": lambda arg: rotina.modo_jogo(self.dry_run),
             "minecraft": lambda arg: rotina.abrir_minecraft(),
             "modo_cinema": lambda arg: rotina.modo_cinema(self.dry_run),
+            "sair": lambda arg: self.ausencia.sair(self.dry_run),
+            "voltei": lambda arg: self.ausencia.voltar(),
             "modo_dia": lambda arg: pc.modo_dia(self.dry_run),
             "brilho": lambda arg: pc.brilho(arg, self.dry_run),
             "brilho_passo": lambda arg: pc.brilho_passo(arg, self.dry_run),

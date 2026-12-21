@@ -804,6 +804,29 @@ for f in ("modo cinema", "hora do filme", "vamos ver um filme"):
 cenario("modo cinema (normal)", [(1, "íris modo cinema", .95)], ["Bom filme."],
         log_tem=["escolher-telas monitor DRY_RUN=0"], log_nao_tem=["escolher-telas notebook"])
 
+# ============================ TÔ SAINDO / VOLTEI ============================
+def sai_e_volta(ir):
+    ir.ouviu([(w, .95) for w in "iris to saindo".split()])
+    _com("Player.Pause")
+    _com("FAKE loginctl lock-session")
+    hora("21/12 23:42")
+    ir.ouviu([(w, .95) for w in "iris voltei".split()])
+    _assert(FALAS[-2] == "Bem-vindo de volta, Senhor. Você ficou fora uma hora e quarenta e dois minutos.", FALAS)
+    _assert(FALAS[-1] == "Continuando a música, Senhor.", FALAS[-1])
+    _com("Player.Play")
+
+
+teste("tô saindo -> voltei: pausa, tranca, conta o tempo e solta a música", sai_e_volta,
+      falou=["Até mais, Senhor. Vou trancar a tela"])
+for f in ("fui", "tchau", "estou saindo"):
+    cenario(f, [(1, "íris " + f, .95)], ["Até mais, Senhor."], log_tem=["FAKE loginctl lock-session"])
+cenario("tô saindo com a música pausada: não solta depois", [(1, "íris tô saindo", .95), (60, "íris cheguei", .95)],
+        ["Bem-vindo de volta, Senhor. Você ficou fora menos de um minuto."], nao_falou=["Continuando"],
+        spotify="Paused", log_nao_tem=["Player.Play"])
+cenario("tô saindo (dry-run): não tranca", [(1, "íris tô saindo", .95)], ["Até mais, Senhor."], dry=True,
+        saida=["loginctl lock-session  (NÃO executado)"], log_nao_tem=["loginctl"])
+cenario("voltei sem ter saído", [(1, "íris voltei", .95)], ["Bem-vindo, Senhor."])
+
 # =============================== GRAMÁTICA ===============================
 class ModeloFalso:  # conhece todas as palavras
     def vosk_model_find_word(self, palavra):
