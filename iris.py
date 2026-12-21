@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Iris — assistente de voz LOCAL (MVP).
+Iris — assistente de voz LOCAL.
 
 Fale sempre "Iris" antes do comando:
   "Iris, tocar <nome>"            -> toca a playlist <nome> do playlists.json
@@ -12,12 +12,21 @@ Fale sempre "Iris" antes do comando:
   "Iris, só notebook"
   "Iris, só monitor"
   "Iris, abrir filmes"            -> abre o Gocine no navegador ("abrir séries" e "abrir cinema" também)
+A lista completa de frases fica no frases.py.
 
 A Iris fala, com voz feminina, tudo o que vai fazer.
 
 Segurança: o texto reconhecido NUNCA vira comando de shell. Ele só escolhe
-uma função de uma lista fixa (ver COMANDOS e Iris.executar). Fora da lista = "não entendi".
+uma ação de uma lista fixa (ver frases.py e Iris.acoes). Fora da lista = "não entendi".
 Tudo roda no PC: o áudio não sai daqui.
+
+Os arquivos:
+  iris.py      o ouvido e o cérebro: microfone -> Vosk -> frase -> ação
+  ajustes.py   tudo o que dá pra mudar (confiança, voz, sites...)
+  frases.py    a lista fixa de frases que ela entende
+  voz.py       a voz (Kokoro, espeak-ng)
+  musica.py    o Spotify
+  sistema.py   desligar, telas e sites
 
 Uso:
   python iris.py                         normal (microfone)
@@ -29,104 +38,28 @@ Uso:
 import argparse
 import fcntl
 import json
-import math
 import os
 import queue
-import re
 import shutil
-import struct
 import subprocess
 import sys
 import threading
 import time
-import unicodedata
 import wave
 
-# ------------------------------ CONFIGURAÇÃO ------------------------------
-PASTA = os.path.dirname(os.path.abspath(__file__))
-MODELO = os.environ.get("IRIS_MODELO", os.path.join(PASTA, "modelo"))  # vosk-model-small-pt-0.3
-PLAYLISTS = os.path.join(PASTA, "playlists.json")
-LOG = os.path.join(PASTA, "iris.log")
-KOKORO = os.path.join(PASTA, "kokoro")  # kokoro-v1.0.int8.onnx e voices-v1.0.bin
-USAR_GRAMATICA = True     # True = só reconhece as frases da lista (mais leve e erra menos)
-CONFIANCA_MINIMA = 0.70   # confiança mínima (0 a 1) da palavra "Iris" pra ativar
-ESPERA_COMANDO = 5.0      # segundos esperando o comando depois de um "Iris" sozinho
-ESPERA_CONFIRMA = 10.0    # segundos esperando "sim" ou "não" no desligar
-SPOTIFY_CMD = None        # ex.: ["flatpak", "run", "com.spotify.Client"]. None = detecta sozinho
-VOZ = None                # ex.: "mb-br4" ou "pt-br+f3". None = a melhor voz feminina instalada
-VELOCIDADE_VOZ = 160      # palavras por minuto
-VOZ_KOKORO = "pf_dora"    # voz neural feminina da Kokoro (pasta kokoro/). None = não usar a Kokoro
-VELOCIDADE_KOKORO = 1.0   # 1.0 = normal; 1.2 = mais rápida
-DOTFILES = os.path.expanduser(os.environ.get("IRIS_DOTFILES", "~/dotfiles"))  # Super+End e Super+P
-SITE_FILMES = "https://web.gocine.app/"
-TAXA = 16000              # 16 kHz, mono, 16 bits
-BLOCO = 4000              # bytes lidos por vez (0,125 s de áudio)
-# --------------------------------------------------------------------------
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # os outros arquivos da Iris moram aqui
 
-WAKE = "iris"
-URI_VALIDA = re.compile(r"^spotify:playlist:[A-Za-z0-9]{22}$")
-MPRIS = "org.mpris.MediaPlayer2.spotify"
-CANCELOU = 77             # código que o desligar-hacker.sh devolve quando você cancela a barra
+import musica  # noqa: E402
+import sistema  # noqa: E402
+from ajustes import (BLOCO, CONFIANCA_MINIMA, ESPERA_COMANDO, ESPERA_CONFIRMA, LOG, MODELO,  # noqa: E402
+                     TAXA, USAR_GRAMATICA)
+from frases import WAKE, interpretar, montar_gramatica, normalizar, resposta  # noqa: E402
+from voz import falar  # noqa: E402
 
-# Frases fixas (do jeito que você fala) -> ação. Os "tocar <nome>" vêm do playlists.json.
-COMANDOS = {
-    "pausar": "pausar",
-    "continuar": "continuar",
-    "desligar o computador": "desligar",
-    "desligar computador": "desligar",
-    "espelhar tela": "espelhar",
-    "espelhar as telas": "espelhar",
-    "estender tela": "estender",
-    "estender as telas": "estender",
-    "só notebook": "notebook",
-    "só o notebook": "notebook",
-    "só monitor": "monitor",
-    "só o monitor": "monitor",
-    "abrir filmes": "filmes",
-    "abrir séries": "filmes",
-    "abrir cinema": "filmes",
+# Ações que só rodam depois de um "sim": ação -> (pergunta, o que continua igual se cancelar)
+CONFIRMAR = {
+    "desligar": ("Desligar o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado."),
 }
-
-# Ação de tela -> o que a Iris fala. O nome da ação é a opção do escolher-telas.sh.
-TELAS = {
-    "espelhar": "Espelhando as telas, Senhor.",
-    "estender": "Estendendo as telas, Senhor.",
-    "notebook": "Deixando só a tela do notebook, Senhor.",
-    "monitor": "Deixando só o monitor, Senhor.",
-}
-
-
-def normalizar(texto):
-    """'Íris, TOCAR Treino!' -> 'iris tocar treino' (minúsculo, sem acento, sem pontuação)."""
-    texto = unicodedata.normalize("NFD", texto.replace("[unk]", " ").lower())
-    texto = "".join(c for c in texto if unicodedata.category(c) != "Mn")
-    return " ".join(re.findall(r"[a-z0-9]+", texto))
-
-
-def carregar_playlists():
-    with open(PLAYLISTS, encoding="utf-8") as f:
-        dados = json.load(f)
-    playlists = {}
-    for nome, uri in dados.items():
-        chave = normalizar(nome)
-        if not chave or not isinstance(uri, str):
-            print(f"⚠ playlists.json: entrada inválida ignorada: {nome!r}")
-            continue
-        playlists[chave] = {"nome": " ".join(nome.lower().split()), "uri": uri.strip()}
-        if not URI_VALIDA.match(uri.strip()):
-            print(f"⚠ playlist '{nome}': ID ainda não preenchido ou inválido ({uri})")
-    return playlists
-
-
-def interpretar(palavras, playlists):
-    """Frase normalizada (sem o 'iris') -> (ação, argumento) ou None. Lista FIXA."""
-    frase = " ".join(palavras)
-    for comando, acao in COMANDOS.items():
-        if frase == normalizar(comando):
-            return (acao, None)
-    if palavras[:1] == ["tocar"] and " ".join(palavras[1:]) in playlists:
-        return ("tocar", " ".join(palavras[1:]))
-    return None
 
 
 def ler_resultado(js):
@@ -139,275 +72,9 @@ def ler_resultado(js):
     return [(normalizar(w), c) for w, c in itens if normalizar(w)]
 
 
-# ------------------------------- SAÍDA DE SOM -------------------------------
-def _tocador():
-    return next((p for p in ("paplay", "pw-play", "aplay") if shutil.which(p)), None)
-
-
-def apitar():
-    """Bipe curto avisando que ouviu o 'Iris'."""
-    tocador = _tocador()
-    if not tocador:
-        return
-    caminho = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "iris-bipe.wav")
-    if not os.path.exists(caminho):
-        with wave.open(caminho, "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(TAXA)
-            n = int(TAXA * 0.15)
-            w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * 880 * i / TAXA))) for i in range(n)))
-    try:
-        subprocess.run([tocador, caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-
-
-def vozes_da_iris():
-    """Vozes femininas, da melhor pra reserva: a sua (VOZ), a br4 do MBROLA e a feminina do espeak-ng."""
-    vozes = [VOZ] if VOZ else []
-    if shutil.which("mbrola") and os.path.exists("/usr/share/mbrola/br4/br4"):
-        vozes.append("mb-br4")    # pacote mbrola-br4: voz feminina brasileira, mais natural
-    vozes.append("pt-br+f3")      # já vem no espeak-ng: feminina, mais robótica
-    return vozes
-
-
-_kokoro = None  # o modelo de voz da Kokoro: carregado na 1ª fala (False = não tem)
-
-
-def voz_kokoro():
-    """A voz neural da Kokoro, carregada uma vez só. None se não estiver instalada."""
-    global _kokoro
-    if _kokoro is None:
-        _kokoro = False
-        modelo = os.path.join(KOKORO, "kokoro-v1.0.int8.onnx")
-        vozes = os.path.join(KOKORO, "voices-v1.0.bin")
-        if VOZ_KOKORO and os.path.exists(modelo) and os.path.exists(vozes):
-            try:
-                from kokoro_onnx import Kokoro
-                _kokoro = Kokoro(modelo, vozes)
-            except Exception as e:  # sem a biblioteca ou arquivo com defeito: fica a voz de antes
-                print(f"⚠ não consegui carregar a voz Kokoro ({e}): usando o espeak-ng")
-    return _kokoro or None
-
-
-def falar_kokoro(texto, caminho, tocador):
-    """Fala com a Kokoro: gera o áudio, grava num WAV de 16 bits e toca. False se não deu."""
-    kokoro = voz_kokoro()
-    if not kokoro:
-        return False
-    try:
-        audio, taxa = kokoro.create(texto, voice=VOZ_KOKORO, speed=VELOCIDADE_KOKORO, lang="pt-br")
-        with wave.open(caminho, "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(taxa)
-            w.writeframes((audio.clip(-1, 1) * 32767).astype("<i2").tobytes())
-        subprocess.run([tocador, caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-        return True
-    except Exception as e:  # qualquer falha da Kokoro: a fala sai pelo espeak-ng
-        print(f"⚠ a voz Kokoro falhou ({e}): usando o espeak-ng")
-        return False
-
-
-def falar(texto):
-    """Fala com voz feminina: a Kokoro (neural) grava um WAV e o paplay toca.
-    Sem a Kokoro, usa o espeak-ng; sem ele, o spd-say. Sem nada, só mostra no terminal e apita."""
-    print(f"🔊 {texto}")
-    tocador = _tocador()
-    caminho = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "iris-fala.wav")
-    if tocador and falar_kokoro(texto, caminho, tocador):
-        return
-    if shutil.which("espeak-ng") and tocador:
-        for voz in vozes_da_iris():
-            try:
-                if os.path.exists(caminho):
-                    os.remove(caminho)  # nunca repetir uma fala antiga se esta falhar
-                subprocess.run(["espeak-ng", "-v", voz, "-s", str(VELOCIDADE_VOZ), "-w", caminho, texto],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
-                if os.path.exists(caminho) and os.path.getsize(caminho) > 44:  # 44 = WAV vazio
-                    subprocess.run([tocador, caminho], stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL, timeout=30)
-                    return
-            except (OSError, subprocess.TimeoutExpired):
-                pass
-    if shutil.which("spd-say"):
-        try:
-            subprocess.run(["spd-say", "-w", "-l", "pt", "-t", "female1", texto],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
-            return
-        except (OSError, subprocess.TimeoutExpired):
-            pass
-    apitar()
-
-
-# --------------------------------- SPOTIFY ---------------------------------
-def _dbus(*args):
-    try:
-        r = subprocess.run(["dbus-send", "--session", "--print-reply", *args],
-                           capture_output=True, text=True, timeout=3)
-        return r.returncode == 0, r.stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return False, ""
-
-
-def _player(metodo, *args):
-    return _dbus(f"--dest={MPRIS}", "/org/mpris/MediaPlayer2", f"org.mpris.MediaPlayer2.Player.{metodo}", *args)[0]
-
-
-def spotify_aberto():
-    ok, out = _dbus("--dest=org.freedesktop.DBus", "/org/freedesktop/DBus",
-                    "org.freedesktop.DBus.NameHasOwner", f"string:{MPRIS}")
-    return ok and "boolean true" in out
-
-
-def status_spotify():
-    ok, out = _dbus(f"--dest={MPRIS}", "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties.Get",
-                    "string:org.mpris.MediaPlayer2.Player", "string:PlaybackStatus")
-    m = re.search(r'string "(\w+)"', out)
-    return m.group(1) if ok and m else None
-
-
-def comando_spotify():
-    """Descobre como o Spotify foi instalado: Flatpak, Snap ou .deb."""
-    if SPOTIFY_CMD:
-        return SPOTIFY_CMD
-    if shutil.which("flatpak") and subprocess.run(["flatpak", "info", "com.spotify.Client"],
-                                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
-        return ["flatpak", "run", "com.spotify.Client"]
-    if os.path.exists("/snap/bin/spotify"):
-        return ["/snap/bin/spotify"]
-    if shutil.which("spotify"):
-        return ["spotify"]
-    return None
-
-
-def abrir_spotify():
-    cmd = comando_spotify()
-    if not cmd:
-        falar("Não achei o Spotify instalado, Senhor.")
-        return False
-    print(f"🚀 abrindo o Spotify: {' '.join(cmd)}")
-    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
-    for _ in range(40):  # espera até 20 s o Spotify aparecer no D-Bus
-        if spotify_aberto():
-            time.sleep(2)  # dá um tempo pro app terminar de carregar
-            return True
-        time.sleep(0.5)
-    falar("O Spotify não abriu, Senhor.")
-    return False
-
-
-def tocar(playlist):
-    if not URI_VALIDA.match(playlist["uri"]):
-        falar(f"Senhor, a playlist {playlist['nome']} está sem ID no arquivo.")
-        return
-    if not spotify_aberto():
-        falar("Abrindo o Spotify, Senhor.")
-        if not abrir_spotify():
-            return
-    _player("Pause")                              # truque antigo: algumas versões só tocam o OpenUri se estiver pausado
-    falar(f"Tocando a playlist {playlist['nome']}, Senhor.")  # fala com a música parada, pra dar pra ouvir
-    _player("OpenUri", f"string:{playlist['uri']}")
-    time.sleep(1.5)
-    if status_spotify() != "Playing":
-        _player("Play")
-    print(f"▶ tocando: {playlist['nome']} (status: {status_spotify()})")
-
-
-def pausar():
-    if spotify_aberto():
-        _player("Pause")                          # pausa antes de falar, pra música não abafar a voz
-        print("⏸ pausado")
-        falar("Música pausada, Senhor.")
-    else:
-        print("⏸ o Spotify não está aberto")
-        falar("O Spotify está fechado, Senhor.")
-
-
-def continuar():
-    if spotify_aberto():
-        falar("Continuando a música, Senhor.")            # fala antes de soltar a música
-        _player("Play")
-        print("▶ continuando")
-    else:
-        falar("O Spotify está fechado, Senhor.")
-
-
-# ------------------------- DOTFILES (Super+End e Super+P) -------------------------
-def script_dotfiles(nome):
-    """Caminho de um script do atalhos-do-sistema/ do dotfiles, ou None se não existir."""
-    caminho = os.path.join(DOTFILES, "atalhos-do-sistema", nome)
-    return caminho if os.path.isfile(caminho) else None
-
-
-def desligar(dry_run):
-    """Abre a mesma barra DESLIGANDO do Super+End. Cancelar (Esc ou botão) não desliga."""
-    script = script_dotfiles("desligar-hacker.sh")
-    if not script:  # sem o dotfiles: desliga do jeito simples
-        print(f"⚠ não achei o desligar-hacker.sh em {DOTFILES}: desligando sem a barra")
-        if dry_run:
-            print("🧪 [dry-run] aqui eu rodaria: systemctl poweroff  (NÃO executado)")
-            falar("Simulação, Senhor. Eu desligaria agora, sem a barra.")
-            return
-        falar("Desligando o computador, Senhor.")
-        subprocess.run(["systemctl", "poweroff"])
-        return
-    if dry_run:
-        falar("Simulação, Senhor. Vou mostrar a tela de desligar, sem desligar.")
-        env = dict(os.environ, DRY_RUN="1")       # o próprio script não desliga no modo teste
-    else:
-        falar("Desligando o computador, Senhor.")
-        env = None
-    print(f"🖥 abrindo a barra: {script} --barra")
-    try:
-        codigo = subprocess.run(["bash", script, "--barra"], env=env).returncode
-    except OSError:
-        codigo = None
-    if codigo == CANCELOU:
-        print("❌ barra cancelada: o computador continua ligado")
-        falar("Cancelado, Senhor. O computador continua ligado.")
-    elif dry_run:
-        falar("Simulação concluída, Senhor. O computador continua ligado.")
-    elif codigo is None:  # nem conseguiu abrir o script: desliga do jeito simples
-        subprocess.run(["systemctl", "poweroff"])
-
-
-def mudar_telas(acao, dry_run):
-    """Espelhar, estender, só notebook ou só monitor, com o mesmo script do Super+P."""
-    script = script_dotfiles("escolher-telas.sh")
-    if not script:
-        print(f"⚠ não achei o escolher-telas.sh em {DOTFILES}")
-        falar("Senhor, não achei o script de telas do dotfiles.")
-        return
-    falar(TELAS[acao])
-    env = dict(os.environ, DRY_RUN="1") if dry_run else None
-    try:
-        r = subprocess.run(["bash", script, acao], env=env, capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
-        falar("Senhor, não consegui mudar as telas.")
-        return
-    for linha in (r.stdout + r.stderr).splitlines():
-        print(f"   {linha}")
-    if r.returncode != 0:
-        falar("Senhor, não consegui mudar as telas.")
-
-
-def abrir_filmes():
-    """Abre o site de filmes e séries no navegador padrão. O endereço é fixo (SITE_FILMES)."""
-    if not shutil.which("xdg-open"):
-        falar("Senhor, não achei o navegador.")
-        return
-    falar("Abrindo o Gocine, Senhor.")
-    subprocess.Popen(["xdg-open", SITE_FILMES], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
-    print(f"🎬 abrindo {SITE_FILMES}")
-
-
 # ----------------------------- CÉREBRO (estados) -----------------------------
 class Iris:
-    """parado -> (ouviu 'Iris') -> esperando -> executa | desligar -> confirmando -> sim/não/tempo."""
+    """parado -> (ouviu 'Iris') -> esperando -> executa | ação perigosa -> confirmando -> sim/não/tempo."""
 
     def __init__(self, playlists, dry_run=False, so_ouvir=False, limpar_audio=lambda: None):
         self.playlists = playlists
@@ -415,9 +82,21 @@ class Iris:
         self.so_ouvir = so_ouvir
         self.limpar_audio = limpar_audio  # joga fora o áudio gravado enquanto a Iris falava
         self.estado = "parado"
+        self.pendente = None              # (ação, argumento) esperando o "sim"
         self.prazo = 0.0
         self.t = 0.0                      # tempo de áudio já ouvido (s)
         self.falas = self.ativacoes = 0
+
+    def acoes(self):
+        """Ação -> o que fazer. É a ÚNICA ponte entre o que foi ouvido e o que roda no PC."""
+        return {
+            "tocar": lambda arg: musica.tocar(self.playlists[arg]),
+            "pausar": lambda arg: musica.pausar(),
+            "continuar": lambda arg: musica.continuar(),
+            "telas": lambda arg: sistema.mudar_telas(arg, self.dry_run),
+            "filmes": lambda arg: sistema.abrir_filmes(),
+            "desligar": lambda arg: sistema.desligar(self.dry_run),
+        }
 
     def _falar(self, texto):
         falar(texto)
@@ -441,17 +120,18 @@ class Iris:
             return
 
         if self.estado == "confirmando":
-            resposta = palavras[1:] if palavras[0] == WAKE else palavras
-            if not resposta:  # só "Iris" de novo: continua esperando o sim/não
+            resto = palavras[1:] if palavras[0] == WAKE else palavras
+            if not resto:  # só "Iris" de novo: continua esperando o sim/não
                 return
             self.estado = "parado"
-            if resposta == ["sim"]:
+            acao, arg = self.pendente
+            if resposta(resto):
                 print("✅ confirmado")
-                desligar(self.dry_run)
-                self.limpar_audio()  # joga fora o que gravou enquanto a barra estava aberta
+                self.fazer(acao, arg)
+                self.limpar_audio()  # joga fora o que gravou enquanto a ação rodava
             else:  # "não" ou qualquer outra coisa cancela
-                print(f"❌ cancelado (ouvi: {' '.join(resposta)})")
-                self._falar("Cancelado, Senhor. O computador continua ligado.")
+                print(f"❌ cancelado (ouvi: {' '.join(resto)})")
+                self._falar(f"Cancelado, Senhor. {CONFIRMAR[acao][1]}")
             return
 
         if self.estado == "esperando":
@@ -481,22 +161,17 @@ class Iris:
             return
         acao, arg = intencao
         print(f"🎯 comando: {acao}{' ' + arg if arg else ''}")
-        if acao == "tocar":
-            tocar(self.playlists[arg])
-        elif acao == "pausar":
-            pausar()
-        elif acao == "continuar":
-            continuar()
-        elif acao in TELAS:
-            mudar_telas(acao, self.dry_run)
-        elif acao == "filmes":
-            abrir_filmes()
-        elif acao == "desligar":
+        if acao in CONFIRMAR:
             self.estado = "confirmando"
-            self._falar("Desligar o computador. Confirma, Senhor? Diga sim ou não.")
+            self.pendente = (acao, arg)
+            self._falar(CONFIRMAR[acao][0])
             self.prazo = self.t + ESPERA_CONFIRMA
             return
-        self.limpar_audio()  # joga fora o áudio acumulado enquanto o Spotify abria/tocava
+        self.fazer(acao, arg)
+        self.limpar_audio()  # joga fora o áudio acumulado enquanto a ação rodava (ex.: o Spotify abrindo)
+
+    def fazer(self, acao, arg):
+        self.acoes()[acao](arg)
 
     def passou_tempo(self):
         if self.estado == "esperando" and self.t > self.prazo:
@@ -505,8 +180,8 @@ class Iris:
             self._falar("Não ouvi o comando, Senhor.")
         elif self.estado == "confirmando" and self.t > self.prazo:
             self.estado = "parado"
-            print(f"⌛ {ESPERA_CONFIRMA:.0f} s sem resposta: desligamento cancelado")
-            self._falar("Sem resposta, Senhor. O computador continua ligado.")
+            print(f"⌛ {ESPERA_CONFIRMA:.0f} s sem resposta: {self.pendente[0]} cancelado")
+            self._falar(f"Sem resposta, Senhor. {CONFIRMAR[self.pendente[0]][1]}")
 
 
 # ------------------------------ ENTRADA DE ÁUDIO ------------------------------
@@ -578,23 +253,6 @@ class Arquivo:
 
 
 # ----------------------------------- MAIN -----------------------------------
-def montar_gramatica(modelo, playlists):
-    """Só estas frases podem ser reconhecidas. Palavra que o modelo não conhece é avisada e tirada."""
-    conhece = lambda frase: all(modelo.vosk_model_find_word(p) != -1 for p in frase.split())
-    wakes = [w for w in ("íris", "iris") if conhece(w)]
-    if not wakes:
-        sys.exit("✗ O modelo não conhece a palavra 'íris'. Troque o modelo ou a palavra.")
-    comandos = list(COMANDOS)
-    comandos += [f"tocar {p['nome']}" for p in playlists.values()]
-    for c in comandos:
-        if not conhece(c):
-            print(f"⚠ o modelo não conhece alguma palavra de '{c}': essa frase vai ficar de fora "
-                  f"(se for playlist, troque o nome por palavras em português)")
-    comandos = [c for c in comandos if conhece(c)]
-    frases = wakes + comandos + ["sim", "não"] + [f"{w} {c}" for w in wakes for c in comandos]
-    return frases + ["[unk]"]
-
-
 def rodar(fonte, rec, iris):
     for dados in fonte:
         iris.t += len(dados) / 2 / TAXA
@@ -632,7 +290,7 @@ def main():
         sys.exit(f"✗ Modelo não encontrado em {MODELO}")
 
     SetLogLevel(-1)
-    playlists = carregar_playlists()
+    playlists = musica.carregar_playlists()
     modelo = Model(MODELO)
     if USAR_GRAMATICA:
         rec = KaldiRecognizer(modelo, TAXA, json.dumps(montar_gramatica(modelo, playlists), ensure_ascii=False))

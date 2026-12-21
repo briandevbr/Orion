@@ -1,0 +1,33 @@
+"""
+Ajustes da Iris: tudo o que dá pra mudar sem mexer no resto do código.
+"""
+
+import os
+
+# ------------------------------ ARQUIVOS ------------------------------
+PASTA = os.path.dirname(os.path.abspath(__file__))
+MODELO = os.environ.get("IRIS_MODELO", os.path.join(PASTA, "modelo"))  # vosk-model-small-pt-0.3
+PLAYLISTS = os.path.join(PASTA, "playlists.json")
+LOG = os.path.join(PASTA, "iris.log")
+KOKORO = os.path.join(PASTA, "kokoro")  # kokoro-v1.0.int8.onnx e voices-v1.0.bin
+
+# ---------------------------- RECONHECIMENTO ----------------------------
+USAR_GRAMATICA = True     # True = só reconhece as frases da lista (mais leve e erra menos)
+CONFIANCA_MINIMA = 0.70   # confiança mínima (0 a 1) da palavra "Iris" pra ativar
+ESPERA_COMANDO = 5.0      # segundos esperando o comando depois de um "Iris" sozinho
+ESPERA_CONFIRMA = 10.0    # segundos esperando "sim" ou "não" nos comandos que pedem confirmação
+
+# --------------------------------- VOZ ---------------------------------
+VOZ = None                # ex.: "mb-br4" ou "pt-br+f3". None = a melhor voz feminina instalada
+VELOCIDADE_VOZ = 160      # palavras por minuto
+VOZ_KOKORO = "pf_dora"    # voz neural feminina da Kokoro (pasta kokoro/). None = não usar a Kokoro
+VELOCIDADE_KOKORO = 1.0   # 1.0 = normal; 1.2 = mais rápida
+
+# ----------------------------- APPS E SITES -----------------------------
+SPOTIFY_CMD = None        # ex.: ["flatpak", "run", "com.spotify.Client"]. None = detecta sozinho
+DOTFILES = os.path.expanduser(os.environ.get("IRIS_DOTFILES", "~/dotfiles"))  # Super+End e Super+P
+SITE_FILMES = "https://web.gocine.app/"
+
+# ------------------------- ÁUDIO (não precisa mudar) -------------------------
+TAXA = 16000              # 16 kHz, mono, 16 bits
+BLOCO = 4000              # bytes lidos por vez (0,125 s de áudio)
