@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# FALSO: não toca som; guarda uma cópia de cada fala da Iris.
+F=${IRIS_FAKES:?}
+mkdir -p "$F/falas"
+n=$(find "$F/falas" -name '*.wav' | wc -l)
+cp "$1" "$F/falas/$(printf %03d "$n").wav"
+echo "paplay $1" >> "$F/log"
