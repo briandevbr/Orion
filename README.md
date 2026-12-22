@@ -10,14 +10,14 @@
 
 [![Status](https://img.shields.io/badge/status-em%20evolu%C3%A7%C3%A3o-orange?style=flat-square)](#️-comandos-de-voz)
 [![Áudio](https://img.shields.io/badge/%C3%A1udio-100%25%20local-2F81F7?style=flat-square)](#-segurança)
-[![Testes](https://img.shields.io/badge/testes-330%20passando-3FB950?style=flat-square)](#-testes)
+[![Testes](https://img.shields.io/badge/testes-457%20passando-3FB950?style=flat-square)](#-testes)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-yellow?style=flat-square)](./LICENSE)
 
 `Python · Vosk offline + voz Kokoro + Spotify via D-Bus · MIT`
 
 </div>
 
-Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala "Orion, modo estudo" e ele estende as telas e abre o Notion, o freeCodeCamp e um lo-fi. Fala "Orion, pausa a música e abre o YouTube" e ele faz as duas coisas. Fala "Orion, me acorda às seis" e às seis ele toca a sua playlist. Se a resposta ficar longa, um "chega" cala a voz dele. O reconhecimento é offline, com o [Vosk](https://alphacephei.com/vosk/), e a voz é a [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), neural e também local. A fala só escolhe ações de uma lista fixa de quase 3 mil frases: nenhum áudio sai do computador e nenhuma frase vira comando de terminal. Feito e testado no PC do autor (Pop!_OS 24.04 com COSMIC), e ele sempre te chama de "Senhor".
+Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala "Orion, modo estudo" e ele estende as telas e abre o Notion, o freeCodeCamp e um lo-fi. Fala "Orion, pausa a música e abre o YouTube" e ele faz as duas coisas. Fala "Orion, me acorda às seis" e às seis ele toca a sua playlist. Fala "Orion, conta vinte minutos" e uma janela com a cara da barra de desligar conta o tempo. Se a resposta ficar longa, um "chega" cala a voz dele. O reconhecimento é offline, com o [Vosk](https://alphacephei.com/vosk/), e a voz é a [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), neural e também local. A fala só escolhe ações de uma lista fixa de mais de 4 mil frases: nenhum áudio sai do computador e nenhuma frase vira comando de terminal. Feito e testado no PC do autor (Pop!_OS 24.04 com COSMIC), e ele sempre te chama de "Senhor".
 
 > O projeto nasceu como **Iris**. O nome mudou pra Orion porque o reconhecedor confundia "Íris" com "isso" e "e" (detalhes em [Ativar](#-como-o-orion-entende)).
 
@@ -47,19 +47,24 @@ Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala 
 | `ajustes.py` | Tudo o que dá pra mudar sem mexer no resto do código: confiança do "Orion", voz, cidade do clima, tempos do pomodoro, projetos, brilho do modo noite e outros |
 | `frases.py` | A lista fixa de frases → ação (com todas as variações), a divisão de comandos emendados ("pausa e abre o YouTube") e as três gramáticas do Vosk: a dos comandos, a da confirmação e a de calar a voz |
 | `musica.py` | Spotify pelo MPRIS (tocar, pausar, próxima, "que música é essa?") e volume pelo `pactl`, inclusive abaixar a música enquanto o Orion te ouve |
-| `voz.py` | A voz: Kokoro (`pm_alex` em português, `af_heart` em inglês), com espeak-ng, spd-say e bipe de reserva. Junta as respostas dos comandos emendados numa fala só, para quando você diz "chega" e guarda a última resposta pro "repete" |
+| `voz.py` | A voz: Kokoro (`pm_alex` em português, `af_heart` em inglês), com espeak-ng, spd-say e bipe de reserva. Fala frase por frase (a próxima é gerada enquanto a anterior toca) e guarda as falas já geradas em `~/.cache/orion/falas`. Junta as respostas dos comandos emendados numa fala só, para quando você diz "chega" e guarda a última resposta pro "repete" |
 | `relogio.py` | Despertador, soneca e avisos com hora marcada; fala horas e datas por extenso |
-| `estudo.py` | Modo estudo, pomodoro, abrir projeto com servidor local, status do git, "onde eu parei?", leitura em inglês e palavra do dia |
+| `estudo.py` | Modo estudo (também por trilha: "modo estudo java"), pomodoro com janela, pausar e continuar, abrir projeto com servidor local, status do git, "onde eu parei?", leitura em inglês e palavra do dia |
 | `pc.py` | Saúde do PC (CPU, memória, temperatura, disco, bateria), print, faxina, brilho do monitor, teste da internet, atualizar o sistema e gravar a tela |
 | `sistema.py` | Desligar e reiniciar com a barra do dotfiles, bloquear, suspender, telas (Super+P), os sites e apps da lista fixa e o "digitar" do ditado |
-| `rotina.py` | Modo jogo, modo cinema, "fecha tudo", "tô saindo" e "voltei", data, clima e agenda |
+| `rotina.py` | Modo jogo, modo cinema, "fecha tudo", "fecha o X" (um app), "já volto" (pausa, tranca e suspende) e "voltei", data, clima e agenda |
+| `contador.py` | O contador ("conta vinte minutos", até 3 ao mesmo tempo) e o `Temporizador` que o pomodoro também usa: pausar, continuar, "passou enquanto o computador dormia" e a janela do zenity com a cara da barra DESLIGANDO (números grandes, Pausar/Continuar e Cancelar) |
+| `abas.py` | O lado do Orion no "fecha o YouTube": manda pra ponte da extensão só o host e o caminho do `SITES` e lê quantas abas fecharam |
+| `extensao-chrome/` | A extensão do Chrome (`extensao/`: `manifest.json`, `fundo.js` e `combina.js`, a regra de qual aba fecha), a ponte de Native Messaging (`ponte.py`) e o `instalar.sh`, que registra a ponte no Chrome |
+| `conferir.py` | Confere os ajustes na largada: um valor errado vira um aviso claro e o Orion segue com o padrão |
+| `tempos.py` | Mede o tempo de cada comando (fim da fala → efeito → fala) e escreve no `orion.log`; liga com `ORION_TEMPOS=1` |
 | `traducao.py` | O "como se diz… em inglês?": tradução offline com o modelo do Argos Translate, rodando no CTranslate2 |
 | `conversa.py` | Obrigado, repete, ajuda, "tudo bem?", "quem é você?" e "esquece" |
 | `playlists.json` | Mapa nome falado → playlist do Spotify (`{"treino": "spotify:playlist:ID"}`). Cada nome vira um comando "tocar {nome}" |
 | `palavras.json` | As 40 palavras em inglês da "palavra do dia" (palavra, significado e exemplo). Dá pra editar à vontade |
 | `agenda.exemplo.json` | Modelo da agenda: copie pra `agenda.json` (que fica fora do git) e escreva do jeito que o Orion deve falar |
 | `nivel.py` | Mede o microfone por 5 s (pico e média) pra saber se o áudio está chegando antes de culpar o Orion |
-| `testes/` | Os testes automáticos (`testar-orion.py`) e os programas falsos (`falsos/`) que entram no lugar do Spotify, do som, do `systemctl` e do resto |
+| `testes/` | Os testes automáticos (`testar-orion.py`) e os programas falsos (`falsos/`) que entram no lugar do Spotify, do som, do `systemctl`, do zenity e do resto |
 | `assets/` | Banner do cabeçalho (`banner-terminal.svg`): terminal com a saída real do `orion.py --dry-run` aparecendo linha por linha, animado só com CSS |
 | `.gitignore` | Deixa fora do repositório o ambiente Python (`.venv/`), os modelos de voz e de tradução (`modelo/`, `kokoro/` e `traducao/`), o log, o despertador salvo (`orion-estado.json`) e a sua agenda (`agenda.json`) |
 | `LICENSE` | Texto da licença MIT do projeto |
@@ -74,21 +79,34 @@ Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala 
 🗂️
 ├── 📁 assets
 │  └── 🖼️ banner-terminal.svg
+├── 📁 extensao-chrome
+│  ├── 📁 extensao
+│  │  ├── ⚙️ combina.js
+│  │  ├── ⚙️ fundo.js
+│  │  └── 🔧 manifest.json
+│  ├── ⚙️ instalar.sh
+│  └── ⚙️ ponte.py
 ├── 📁 testes
 │  ├── 📁 dados
 │  │  └── 🔧 clima.json
 │  ├── 📁 falsos
 │  │  ├── 📁 bin
-│  │  │  └── ⚙️ code, cosmic-files, cosmic-screenshot, cosmic-settings, cosmic-term, dbus-send, ddcutil, flatpak, gpu-screen-recorder, loginctl, obs, pactl, paplay, pkill, python3, speedtest-cli, systemctl, wl-paste, wtype, xdg-open, xdg-user-dir
+│  │  │  └── ⚙️ code, cosmic-files, cosmic-screenshot, cosmic-settings, cosmic-term, dbus-send, ddcutil, flatpak, gpu-screen-recorder, loginctl, obs, pactl, paplay, pkill, python3, speedtest-cli, systemctl, wl-paste, wtype, xdg-open, xdg-user-dir, zenity
 │  │  └── 📁 dotfiles
 │  │     └── 📁 atalhos-do-sistema
+│  │        ├── 📁 tema
+│  │        │  └── 📁 gtk-4.0
+│  │        │     └── 🎨 gtk.css
 │  │        ├── ⚙️ desligar-hacker.sh
 │  │        └── ⚙️ escolher-telas.sh
 │  ├── ⚙️ rodar-testes.sh
 │  └── ⚙️ testar-orion.py
 ├── 🔧 .gitignore
+├── ⚙️ abas.py
 ├── 🔧 agenda.exemplo.json
 ├── ⚙️ ajustes.py
+├── ⚙️ conferir.py
+├── ⚙️ contador.py
 ├── ⚙️ conversa.py
 ├── ⚙️ estudo.py
 ├── ⚙️ frases.py
@@ -104,6 +122,7 @@ Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala 
 ├── ⚙️ relogio.py
 ├── ⚙️ rotina.py
 ├── ⚙️ sistema.py
+├── ⚙️ tempos.py
 ├── ⚙️ traducao.py
 └── ⚙️ voz.py
 ```
@@ -112,7 +131,9 @@ Assistente de voz no estilo Jarvis que roda inteiro no seu PC Linux. Você fala 
 
 ## 🗣️ Comandos de voz
 
-Toda frase começa com "Orion" ("Orion, pausar"). Entre aspas está a frase principal e, depois da barra, outras formas que também valem. ⚠️ = pede confirmação antes.
+Toda frase começa com "Orion" ("Orion, pausar"). Entre aspas está a frase principal e, depois da barra, outras formas que também valem. ⚠️ = pede confirmação antes. ⚡ = perigoso, mas roda sem o "sim" (`SEM_CONFIRMAR`): só com o "Orion" e cada palavra do comando bem ouvidos (senão ele responde "Não tenho certeza, Senhor. Repete?"), um por fala e sempre o último a rodar.
+
+Os comandos rápidos (pausar, continuar, próxima, voltar, volume, mudo e brilho, a lista `SEM_FEEDBACK`) ficam calados quando dão certo: o efeito já é a resposta. Se der erro, ele fala.
 
 Quase todo comando aceita o jeito de mandar ("pausa", "abre", "toca"), o infinitivo ("pausar") e o "pode…" ("pode pausar"), com e sem artigo.
 
@@ -120,10 +141,11 @@ Quase todo comando aceita o jeito de mandar ("pausa", "abre", "toca"), o infinit
 
 | Você fala | O que o Orion faz |
 |---|---|
-| "pausa a música e abre o YouTube" / "…e depois…", "…em seguida…", "…também…", "…aí…", "…além disso…" | Roda os comandos na ordem em que você falou e responde uma vez só: "Música pausada e abrindo o YouTube, Senhor." |
+| "pausa a música e abre o YouTube" / "…e depois…", "…em seguida…", "…também…", "…aí…", "…além disso…", "…e logo depois…", "…depois disso…", "…na sequência…", "…por fim…", "…por último…", "…ah, e…" | Roda os comandos na ordem em que você falou (até 8, o `MAX_EMENDADOS`) e responde uma vez só: "Abrindo o YouTube, Senhor." (o pausar, que é rápido, fica calado) |
+| "Orion, abre o YouTube" … (pausa) … "abre o GitHub" … "e pausa a música" | Até 2,5 s depois de um comando (`JANELA_CONTINUACAO`), o próximo vale sem o "Orion", se for um comando inteiro e bem ouvido. Perguntas e conversa ("que horas são", "obrigado") e os ⚡ nunca valem sem o "Orion" |
 | "abre o Claude e o zape" / "abre o YouTube, o Instagram e o email" | O verbo do primeiro comando vale pros outros. Funciona até quando o reconhecedor engole o "e" ("abrir claude o zape") |
 | "me acorda às cinco e meia e pausa" | O "e" de dentro do horário não separa nada: marca 05:30 e pausa |
-| "pausa e fecha tudo" | Os comandos normais rodam e a ação perigosa pede o "sim" no fim (só uma por fala) |
+| "pausa e fecha tudo" | Os comandos normais rodam primeiro e a ação perigosa fica pro fim (só uma por fala: com duas, vale a primeira e a outra fica de fora, com aviso) |
 | "pausa e lá sei o quê" | Roda o que entendeu e avisa: "Não entendi a parte: lá sei o quê." |
 | Enquanto ele fala: "chega", "já deu", "tá bom", "pode parar", "beleza", "ok", "entendi", "já entendi" | Cala a voz na hora, sem precisar do "Orion". A ação continua (o modo estudo abre tudo do mesmo jeito) |
 
@@ -132,7 +154,7 @@ Quase todo comando aceita o jeito de mandar ("pausa", "abre", "toca"), o infinit
 | Você fala | O que o Orion faz |
 |---|---|
 | "tocar treino" / "toca a treino", "solta a treino", "bota minha treino", "coloca a playlist treino" | Abre o Spotify se estiver fechado e toca a playlist `treino` do `playlists.json` (vale pra toda playlist) |
-| "pausar" · "continuar" | Pausa ou volta a tocar |
+| "pausar" · "continuar" | Pausa ou volta a tocar (sozinhos, são sempre a música; o contador e o pomodoro têm frase própria) |
 | "próxima" / "pular", "pular essa", "próxima música" | Pula pra próxima faixa |
 | "voltar" / "música anterior", "voltar a música" | Volta pra faixa anterior |
 | "que música é essa?" / "o que está tocando?", "nome da música" | Fala o nome da música e o artista |
@@ -159,9 +181,11 @@ Na hora marcada, ele toca a playlist (`PLAYLIST_DESPERTADOR`, ou a primeira do `
 
 | Você fala | O que o Orion faz |
 |---|---|
-| "modo estudo" / "bora estudar", "hora de estudar", "quero estudar" | Estende as telas, toca o lo-fi do `PLAYLIST_ESTUDO` e abre o Notion e o freeCodeCamp (não abre o VS Code) |
-| "pomodoro" / "modo foco" | 25 min de foco e 5 de pausa (15 depois de 4 focos), falando cada troca |
-| "quanto falta?" · "parar pomodoro" | Fala o tempo que falta ou encerra |
+| "modo estudo" / "bora estudar", "hora de estudar", "quero estudar" | Estende as telas, toca o lo-fi do `PLAYLIST_ESTUDO` e abre o Notion (`SITE_NOTION`) e o freeCodeCamp (não abre o VS Code). As telas e os sites abrem enquanto ele fala |
+| "modo estudo java" / "estudar java", "bora estudar design" | O mesmo modo estudo, com o freeCodeCamp aberto direto na trilha (`TRILHAS`: JavaScript e design responsivo) |
+| "pomodoro" / "modo foco" | 25 min de foco e 5 de pausa (15 depois de 4 focos), falando cada troca, com a janela "FOCO 2 de 4" |
+| "pausar o pomodoro" · "continuar o pomodoro" / "voltar pro pomodoro" | Pausa e continua (também pelo botão da janela) |
+| "quanto falta?" · "parar pomodoro" | Fala o tempo que falta (do pomodoro e dos contadores) ou encerra |
 | "abrir organize me" / "abrir o projeto organize me" | Abre o projeto no VS Code e sobe o servidor local em `http://127.0.0.1:5500` (ou `npm run dev`, se tiver `package.json`) |
 | "parar o servidor" | Desliga o servidor que ele subiu |
 | "abrir o seu código" | Abre o código do próprio Orion no VS Code |
@@ -174,6 +198,17 @@ Na hora marcada, ele toca a playlist (`PLAYLIST_DESPERTADOR`, ou a primeira do `
 
 Os projetos ficam no `PROJETOS` do `ajustes.py`: cada nome novo vira um "abrir {nome}" e um "status do {nome}".
 
+### ⏱️ Contador
+
+| Você fala | O que o Orion faz |
+|---|---|
+| "conta vinte" / "conta vinte aí", "cronometra quinze", "me avisa em dez minutos" | Conta o tempo. Número sem unidade = minutos (`UNIDADE_SEM_NOME`) |
+| "conta trinta segundos" · "conta duas horas" · "conta uma hora e meia" · "me avisa em meia hora" | Segundos (até 59), minutos (até 60) e horas (até 12), com "e meia" nas horas |
+| "pausar o contador" · "continuar o contador" · "cancelar o contador" | Pausa, continua ou cancela. Com mais de um: "pausar o contador dois" |
+| "quanto falta no contador?" | Fala quanto falta (e se está pausado) |
+
+Até 3 contadores ao mesmo tempo (`MAX_CONTADORES`), além do pomodoro. Cada um abre uma janela com a cara da barra DESLIGANDO do dotfiles (tema escuro, números grandes) e os botões **Pausar/Continuar** e **Cancelar** (Esc também cancela). Fechou a janela na mão = contador cancelado, com aviso. No fim, ele apita e fala "Acabou o tempo, Senhor.". Se o PC dormiu no meio, ele avisa: "Passou enquanto o computador dormia.". Sem o zenity, o contador funciona só na voz (ele avisa uma vez).
+
 ### 💻 PC
 
 | Você fala | O que o Orion faz |
@@ -181,12 +216,12 @@ Os projetos ficam no `PROJETOS` do `ajustes.py`: cada nome novo vira um "abrir {
 | "como tá o pê cê?" / "temperatura do computador", "status do computador" | Fala CPU, memória, temperatura, disco livre, há quanto tempo está ligado e a bateria |
 | "print" / "tira um print", "captura de tela" | Salva a tela na pasta Imagens |
 | "bloquear" / "travar a tela" | Tranca a tela |
-| "suspender" ⚠️ | Suspende o PC |
-| "reiniciar" ⚠️ | Reinicia com a mesma barra do desligar, que dá pra cancelar |
-| "desligar o computador" ⚠️ | Desliga com a barra do dotfiles |
+| "suspender" ⚡ | Suspende o PC |
+| "reiniciar" ⚡ | Reinicia com a mesma barra do desligar, que dá pra cancelar |
+| "desligar o computador" ⚡ | Desliga com a barra do dotfiles, que dá pra cancelar |
 | "faxina" / "limpar o computador" ⚠️ | Roda o `clean` do dotfiles num terminal (a senha é pedida lá) e fala quanto espaço liberou |
 | "atualiza o sistema" / "atualiza o computador" ⚠️ | Roda o `upgrade` do dotfiles num terminal (apt, Flatpak e o resto; a senha é pedida lá) e, quando você fecha, fala quantos pacotes do apt foram atualizados |
-| "fecha tudo" / "fecha todos os programas" ⚠️ | Fecha com calma (SIGTERM) os apps do `FECHAR_TUDO`. Nunca fecha o terminal, o Orion nem a sessão |
+| "fecha tudo" / "fecha todos os programas" ⚡ | Fecha com calma (SIGTERM) os apps do `FECHAR_TUDO`. Nunca fecha o terminal, o Orion nem a sessão |
 | "testa a internet" / "teste de velocidade", "como tá a internet" | Mede e fala download, upload e ping (speedtest-cli, uns 30 s) |
 | "grava a tela" / "começa a gravar" · "para de gravar" | Grava a tela com o GPU Screen Recorder e salva na pasta Vídeos, com a data e a hora no nome |
 | "modo noite" · "modo dia" | Brilho do monitor em 30% e volume em 20% · brilho em 80% |
@@ -200,7 +235,7 @@ Os projetos ficam no `PROJETOS` do `ajustes.py`: cada nome novo vira um "abrir {
 | "modo jogo" / "bora jogar" ⚠️ | Fecha o VS Code e o Chrome e abre o Minecraft |
 | "modo cinema" / "hora do filme" | Pausa a música, deixa só o monitor ligado e abre o Gocine |
 | "abrir filmes" · "abrir maine craft" / "entra no maine craft" | Abre o Gocine ou o Minecraft |
-| "tô saindo" / "já volto", "fui" | Pausa a música e tranca a tela; o monitor apaga sozinho pela economia de energia |
+| "já volto" / "tô saindo", "volto já", "vou ali e já volto", "fui" ⚡ | Nesta ordem: pausa a música, **tranca** a tela e suspende (`SAIR_SUSPENDE`; `False` = só tranca). Com o despertador marcado, gravando a tela ou atualizando o sistema, ele só tranca e diz por quê. Pra voltar: uma tecla ou o mouse, e "Orion, voltei" |
 | "voltei" / "cheguei" | Diz quanto tempo você ficou fora e solta a música, se ela estava tocando |
 | "bom dia" · "boa tarde" | Saudação, hora, data, clima e agenda do dia |
 | "boa noite" | De noite: o clima e a agenda de amanhã e o horário do despertador |
@@ -226,6 +261,8 @@ Os projetos ficam no `PROJETOS` do `ajustes.py`: cada nome novo vira um "abrir {
 | "abre o terminal" · "abre as configurações" · "abre os arquivos" | Os apps do COSMIC |
 | "abre o gravador" | OBS (pelo nome "OBS" ele quase nunca entendeu) |
 
+**Fechar:** "fecha o X" / "fechar o X", "pode fechar o X". Num app, fecha o processo pelo nome exato (`processo` no `APPS`, `pkill -x`), nunca o terminal. Num site, fecha só as abas do Chrome daquele endereço do `SITES` ("fecha o YouTube" fecha as abas do youtube.com, não as do YouTube Music), pela extensão do passo 7 do [Como rodar](#-como-rodar); também vale "fecha a guia do X". "Fecha tudo" continua sendo o fecha tudo.
+
 ### 💬 Conversa
 
 | Você fala | O que o Orion faz |
@@ -249,9 +286,9 @@ Os projetos ficam no `PROJETOS` do `ajustes.py`: cada nome novo vira um "abrir {
 flowchart LR
   A["Microfone<br/>parec ou arecord · 16 kHz"] --> B["Vosk offline<br/>só as frases da lista"]
   B --> C{"Orion é a 1ª palavra?<br/>confiança ≥ 0,70, ou ≥ 0,40<br/>com um comando claro"}
-  C -->|sim| D["Lista fixa<br/>~2.800 frases → 67 ações"]
+  C -->|sim| D["Lista fixa<br/>~4.250 frases → 74 ações"]
   C -->|não| F["Ignora em silêncio"]
-  D --> G{"Ação perigosa?"}
+  D --> G{"Ação perigosa<br/>que pede o sim?"}
   G -->|sim| H["Confirma, Senhor?<br/>gramática só de sim e não"]
   G -->|não| E["Executa<br/>Spotify, pactl, apps, systemctl"]
   H -->|pode, confirmo, sim| E
@@ -263,13 +300,17 @@ flowchart LR
 
 **Ouvir:** o `orion.py` lê o microfone padrão em pedaços de 0,125 s com o `parec` (PipeWire ou PulseAudio) ou, se ele não existir, com o `arecord`. Se existir a entrada `orion-microfone`, um filtro opcional do PipeWire que tira ruído e eco, o `parec` lê dela e avisa com "🎤 usando o Microfone limpo".
 
-**Abaixar a música:** no meio da fala, assim que o "Orion" aparece no resultado parcial do Vosk, ele abaixa os outros sons (Spotify, vídeos) pelo `pactl` e devolve o volume no fim da conversa.
+**Abaixar a música:** no meio da fala, assim que o "Orion" aparece no resultado parcial do Vosk, ele abaixa os outros sons (Spotify, vídeos) pelo `pactl` e devolve o volume no fim da conversa. O PipeWire lembra o último volume de cada programa: se a aba do vídeo fecha enquanto está abaixada, ele guarda os 30% pro Chrome e o próximo vídeo já nasce baixo. Por isso o Orion fica de olho por 1 hora: um som novo daquele programa que nasce exatamente no volume abaixado volta ao normal, e um "Orion" em cima de um som preso não abaixa mais (de 30% pra 9%). Se o navegador ficou baixo de antes desta correção, veja as Pegadinhas.
 
 **Reconhecer:** o Vosk recebe a lista de frases possíveis (os comandos com e sem "Orion" na frente) e só pode responder uma delas. Falando livre, o modelo pequeno de português erra cerca de 1 em cada 3 palavras no teste do Common Voice, segundo a [página de modelos do Vosk](https://alphacephei.com/vosk/models); presa à lista, ele só precisa escolher entre frases conhecidas. Enquanto espera um "sim", ele troca pra uma gramática pequena, só de sim, não e algumas "iscas" (palavras parecidas com "sim", como "assim" e "cinco", que só cancelam). Com a lista grande, um "sim" curto virava "cinco" ou "saindo".
 
 **Ativar:** "Orion" precisa ser a **primeira** palavra reconhecida da fala: em "pausar, Orion", por exemplo, nada acontece. Com confiança de pelo menos `CONFIANCA_MINIMA` (0,70), ele ativa direto. Um "Orion" mais fraco (a partir de 0,40) também vale quando o resto é um comando completo da lista, com cada palavra bem ouvida (0,80), na mesma fala ou na fala seguinte, até 3 s depois (quando você dá uma pausa depois do "Orion"). Medido com 960 falas sintéticas em 5 vozes, isso subiu os acertos de 61% pra 83% sem ruído e de 35% pra 80% com ruído leve, sem nenhum disparo falso a mais em 150 frases comuns. Depois, o nome mudou de "Íris" pra "Orion": "Íris" começa com vogal e soa como "isso" e "e", e dito sozinho saía forte só em 15 de 30 vezes. Num teste com 19 nomes (8 comandos, 5 vozes e 3 níveis de ruído), "Orion" ativou em 87% das vezes (a "Íris", 82%), saiu forte sozinho 29 de 30 vezes e não deu nenhum comando falso nas 150 frases comuns. Frases que começam parecido ("Oriente…", "Horário…") ainda podem acordar ele.
 
 **Não atropelar:** depois de um "Orion" sozinho, ele espera 0,8 s antes do "Pode falar, Senhor.". Se você já está falando o comando, ele não interrompe e não joga fora o que você disse.
+
+**Fim rápido:** o Vosk só entrega a fala quando decide que ela acabou, e com as frases do contador ("vinte minutos", "pausar o contador") ele passou a esperar até 1,6 s depois de "volume trinta" ou "pausar", achando que ainda vinha mais. Agora, se o resultado parcial já é "Orion" + um comando do `SEM_FEEDBACK` inteiro, parado e com o microfone quieto por 0,5 s (`FIM_RAPIDO`), o Orion fecha a fala na hora. Medido com as vozes de teste: "volume trinta" fecha em 0,75 s (era 1,62) e "pausar" em 0,81 s (era 1,44). Ele agiu em 62 falas e acertou as 62; em 1.280 falas de conversa, não agiu nenhuma vez. Com barulho no microfone, fica tudo como antes.
+
+**Janela de continuação:** até 2,5 s depois de um comando que rodou, a próxima fala vale sem o "Orion", se for uma lista de comandos inteiros com cada palavra bem ouvida. Não valem os ⚡, as perguntas e a conversa (`FORA_DA_JANELA`), nem fala que começa com "o" ou "a" (conversa normal).
 
 **Executar:** o resto da frase vai pra função `interpretar()`, que compara com a lista fixa e devolve uma ação ou nada. Cada ação chama o seu módulo: o Spotify recebe `OpenUri`, `Play`, `Pause`, `Next` e `Previous` pelo [MPRIS](https://specifications.freedesktop.org/mpris-spec/latest/), o volume vai pelo `pactl` e os programas abrem com uma lista fixa de argumentos.
 
@@ -279,7 +320,7 @@ flowchart LR
 
 **Falar livre (ditado e tradução):** no ditado e na frase da tradução, quem ouve é um reconhecedor sem lista, criado só nessa hora. Ele acerta bem menos (ver [Testes](#-testes)), por isso nada do que ele ouve vira comando: no ditado vira texto digitado e na tradução vira a frase traduzida. Pra sair do ditado, uma gramática pequena só com o "parar ditado" ouve junto, e o texto digitado é cortado onde o pedido começou. No "como se diz bom dia em inglês?" numa fala só, a gramática reconhece o "como se diz" e o áudio da mesma fala é ouvido de novo pelo reconhecedor livre, pra pegar o "bom dia".
 
-**Falar:** a resposta sai pela Kokoro, que gera o áudio no próprio PC, só com o processador. Textos longos (a leitura e o "bom dia") saem em pedaços, pra ele começar a falar logo. Sem a pasta `kokoro/`, ele usa o espeak-ng; sem nada, só bipe e texto no terminal.
+**Falar:** a resposta sai pela Kokoro, que gera o áudio no próprio PC, só com o processador. Ela fala frase por frase: enquanto uma toca, a próxima já está sendo gerada (o "Modo estudo, Senhor." começa em 0,4 s, antes 1,4 s). Cada frase curta gerada fica guardada em `~/.cache/orion/falas` (até 300, as mais antigas saem), e da segunda vez em diante sai na hora. A Kokoro carrega junto com o Vosk na largada. Uma fala de cada vez: se o contador acaba enquanto ele fala, o aviso espera. Os comandos agem antes de falar (o navegador abre enquanto ele diz "Abrindo o YouTube") e o modo estudo arruma as telas e os sites durante a fala. Sem a pasta `kokoro/`, ele usa o espeak-ng; sem nada, só bipe e texto no terminal.
 
 ---
 
@@ -289,7 +330,10 @@ flowchart LR
 |---|---|
 | A voz nunca vira comando de terminal | O texto só passa pela `interpretar()`, que compara a frase com a lista fixa. Nenhum comando é montado a partir do que foi dito e nada roda com `shell=True` |
 | Endereços fixos | Os sites e apps (`SITES` e `APPS`) e o endereço do clima ficam no `ajustes.py`. A fala só escolhe *qual* abrir; um teste confere que toda frase de "abrir" aponta pra uma chave dessa lista, com `https://` |
-| Ação perigosa pede confirmação | Desligar, reiniciar, suspender, modo jogo, faxina, atualizar o sistema e fecha tudo só rodam com "pode", "confirmo" ou "sim" em até 10 s; "não", qualquer outra frase ou silêncio cancelam. Em comandos emendados, só uma por fala |
+| Ação perigosa com freio | Modo jogo, faxina e atualizar o sistema só rodam com "pode", "confirmo" ou "sim" em até 10 s. Desligar, reiniciar, suspender, fecha tudo e "já volto" (`SEM_CONFIRMAR`) rodam sem o "sim", mas só com o "Orion" bem ouvido (0,70) e cada palavra do comando com 0,80; nunca pelo "Orion" fraco nem pela janela de continuação; um por fala, sempre o último; e pedir de novo nos 10 s seguintes é ignorado. Desligar e reiniciar ainda passam pela barra que dá pra cancelar. Medido em 1.280 falas de conversa: 1 disparo (uma voz de teste com ruído ouviu "Orion, bom dia a todos, sejam bem-vindos ao programa" como "Orion, fecha todos os programas", com 0,87 de confiança, a mesma de um "fecha tudo" de verdade). Quem quiser o "sim" de volta no fecha tudo tira o `"fechar_tudo"` do `SEM_CONFIRMAR` |
+| "Fecha o X" só fecha o que está na lista | App: `pkill -x` com o nome exato do `processo` no `APPS` (nunca `-f`, nunca o terminal nem os protegidos). Aba: a extensão só fecha aba `http`/`https` com o mesmo host do `SITES` (sem o `www.`) e o caminho dele; o resto ("chrome://", outro site) nunca |
+| A extensão não roda comando | O `abas.py` manda pra ponte só `{"host", "caminho"}` tirados do `ajustes.py`, conferidos de novo na ponte e na extensão. A ponte só escuta num socket `0600` em `$XDG_RUNTIME_DIR` (só o seu usuário), e o Chrome só deixa a extensão de ID fixo abrir a ponte |
+| "Já volto" tranca antes de suspender | Pausa, tranca (`loginctl lock-session`) e só suspende se o trancar deu certo. O COSMIC também tranca antes de dormir |
 | O ditado só digita | No ditado, o texto vai pro `wtype` como texto: nunca vira comando e caracteres de controle (Enter, Tab) são tirados antes. Só "parar ditado" sai, e 2 min sem fala desligam |
 | Fechar com calma | O "fecha tudo" manda SIGTERM (nunca `kill -9`), um app por vez. Terminal, Python, shell e sessão estão numa lista de protegidos e nunca fecham, mesmo se forem postos no `FECHAR_TUDO` |
 | Desligar e reiniciar com saída | Os dois passam pela barra do `desligar-hacker.sh` do dotfiles, que dá pra cancelar antes do fim |
@@ -305,14 +349,14 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
   direction LR
-  Parado --> Confirmando: desligar, reiniciar, suspender, modo jogo, faxina, atualizar ou fecha tudo
+  Parado --> Confirmando: modo jogo, faxina ou atualizar
   Confirmando --> Executando: "pode", "confirmo" ou "sim" em até 10 s
   Confirmando --> Parado: "não", outra frase ou 10 s de silêncio
   classDef estado stroke:#2F81F7,stroke-width:2px
   class Parado, Confirmando, Executando estado
 ```
 
-<sub>Borda azul = estado do Orion numa ação perigosa. Com `--dry-run`, o "Executando" só mostra o que faria, sem executar. Os 10 s contam a partir do fim da pergunta.</sub>
+<sub>Borda azul = estado do Orion numa ação perigosa que pede o "sim". Com `--dry-run`, o "Executando" só mostra o que faria, sem executar. Os 10 s contam a partir do fim da pergunta. Os ⚡ vão direto pro "Executando", só com o "Orion" e o comando bem ouvidos.</sub>
 
 ---
 
@@ -346,10 +390,16 @@ stateDiagram-v2
 | `JANELA_NOME_FRACO` · `ESPERA_CONTINUAR` | `3.0` · `0.8` | Até quando o comando pode vir depois de um "Orion" fraco · quanto ele espera antes do "Pode falar" |
 | `ESPERA_COMANDO` | `5.0` | Segundos esperando o comando depois de um "Orion" sozinho |
 | `ESPERA_CONFIRMA` | `10.0` | Segundos pra responder na confirmação |
+| `SEM_CONFIRMAR` · `TRAVA_SEM_CONFIRMAR` | desligar, reiniciar, suspender, fecha tudo, já volto · `10.0` | Os ⚡, que rodam sem o "sim" (tirar um da lista = ele volta a perguntar) · segundos em que pedir de novo é ignorado |
+| `SEM_FEEDBACK` · `FIM_RAPIDO` | pausar, continuar, próxima, voltar, volume, mudo, brilho · `0.5` | Comandos que ficam calados quando dão certo · segundos de parcial parado e microfone quieto pra fechar a fala deles sem esperar o Vosk (`0` desliga) |
+| `JANELA_CONTINUACAO` · `FORA_DA_JANELA` | `2.5` · perguntas e conversa | Segundos em que o próximo comando vale sem o "Orion" (`0` desliga) · o que nunca vale sem ele |
+| `MAX_EMENDADOS` | `8` | Comandos numa fala só; acima disso, faz os primeiros e avisa |
+| `CACHE_FALAS` · `CACHE_ATE` | `300` · `120` | Quantas falas guardar em `~/.cache/orion/falas` (`0` desliga) · só frases até tantas letras |
+| `TEMPOS` | `False` | Mede o tempo de cada comando no `orion.log` (o mesmo que `ORION_TEMPOS=1`) |
 | `MICROFONE_LIMPO` | `"orion-microfone"` | Entrada do filtro de ruído e eco do PipeWire; se ela não existir, o Orion usa o microfone padrão |
 | `ABAIXAR_MUSICA` · `FATOR_ABAIXAR` | `True` · `0.3` | Abaixa a música pra 30% enquanto o Orion te ouve |
 | `INTERROMPER` · `CONFIANCA_PARAR` | `True` · `0.60` | Calar a voz com "chega", "já entendi"... e a confiança mínima da frase de parar (0,75 perdia mais "ok" e "tá bom") |
-| `SITES` · `APPS` | 12 sites · 7 apps | O que o "abre o X" abre: endereço ou programa fixo, nome falado e como o Orion fala |
+| `SITES` · `APPS` | 12 sites · 7 apps | O que o "abre o X" abre: endereço ou programa fixo, nome falado e como o Orion fala. No app, `processo` é o nome exato que o "fecha o X" fecha (sem ele, o app não fecha) |
 | `FECHAR_TUDO` | VS Code, Chrome, Firefox, Spotify, OBS, Discord, Arquivos, Configurações | Os apps do "fecha tudo" (nome falado → processo) |
 | `DITADO_SILENCIO` | `120` | Segundos sem fala até o ditado desligar sozinho |
 | `TRADUCAO` | `traducao/translate-pt_en-1_9` | Pasta do modelo de tradução pt → en |
@@ -358,7 +408,11 @@ stateDiagram-v2
 | `CIDADE` | `""` | Cidade do clima, ex. `"Recife"`; vazio = o wttr.in descobre pela sua internet |
 | `PROJETOS` · `PASTA_PROJETOS` | `organize me` · `~/Documents/projetos` | Projetos do "abrir", do "status" e do "onde eu parei?" |
 | `POMODORO_FOCO` · `POMODORO_PAUSA` | `25` · `5` | Minutos do pomodoro |
-| `PLAYLIST_ESTUDO` · `SITE_NOTION` · `SITE_ESTUDO` | lo-fi · Notion · freeCodeCamp | O que o modo estudo toca e abre |
+| `FRASES_CONTADOR` · `UNIDADES_DE_TEMPO` · `UNIDADE_SEM_NOME` | "conta {}", "cronometra {}"... · segundo, minuto, hora · `"minuto"` | Como pedir o contador, as unidades (como se fala, quanto vale, até que número) e o que vale o número sozinho. Jeito novo de pedir ou unidade nova = uma linha |
+| `MAX_CONTADORES` · `JANELA_CONTADOR` | `3` · `True` | Contadores ao mesmo tempo · a janela do zenity (`False` = só a voz) |
+| `SAIR_SUSPENDE` | `True` | O "já volto" suspende depois de trancar (`False` = só tranca) |
+| `PLAYLIST_ESTUDO` · `SITE_NOTION` · `SITE_ESTUDO` | lo-fi · a sua página do Notion · freeCodeCamp | O que o modo estudo toca e abre (o "abre o Notion" abre a mesma página) |
+| `TRILHAS` | java (JavaScript) · design (design responsivo) | O "modo estudo java": nome falado → curso do freeCodeCamp. Trilha nova = uma linha |
 | `BRILHO_NOITE` · `VOLUME_NOITE` | `30` · `20` | O que o "modo noite" faz |
 | `PLAYLIST_DESPERTADOR` | `None` | Playlist do despertador; `None` = a primeira do `playlists.json` |
 | `MINECRAFT_CMD` · `CODE_CMD` · `SPOTIFY_CMD` | `None` | Força o comando que abre cada app; `None` descobre sozinho (deb, Flatpak ou Snap) |
@@ -385,6 +439,8 @@ stateDiagram-v2
 - [CTranslate2](https://github.com/OpenNMT/CTranslate2) e [SentencePiece](https://github.com/google/sentencepiece) com o modelo pt → en do [Argos Translate](https://github.com/argosopentech/argos-translate) (opcional): tradução offline, sem o PyTorch
 - [`loginctl` e `systemctl`](https://www.freedesktop.org/software/systemd/man/latest/): bloquear, suspender, reiniciar e desligar
 - [wttr.in](https://github.com/chubin/wttr.in): previsão do tempo em JSON, sem cadastro nem chave
+- [zenity](https://gitlab.gnome.org/GNOME/zenity) (opcional, já vem no Pop!_OS): a janela do contador e do pomodoro, com o tema escuro da barra do dotfiles
+- [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) do Chrome (opcional): a extensão local que fecha as abas do "fecha o YouTube"
 - [XDG Autostart](https://specifications.freedesktop.org/autostart-spec/latest/): liga o Orion sozinho no login
 
 ---
@@ -448,9 +504,11 @@ Ao iniciar aparece `Orion pronto (data hora) | modo: ... | playlists: treino` e 
 | Grava a tela | GPU Screen Recorder | `flatpak install flathub com.dec05eba.gpu_screen_recorder` |
 | "Abre o gravador" | OBS | `sudo apt install obs-studio` ou o Flatpak `com.obsproject.Studio` |
 | Desligar, reiniciar, telas e faxina | dotfiles em `~/dotfiles` | Muda o caminho no `DOTFILES` do `ajustes.py` |
+| Janela do contador e do pomodoro | `zenity` | Já vem no Pop!_OS (`zenity --version`) |
+| "Fecha o YouTube" (abas) | Google Chrome + a extensão do Orion | Passo 7 abaixo |
 
 ```bash
-which pactl wl-paste ddcutil cosmic-screenshot cosmic-term code loginctl wtype
+which pactl wl-paste ddcutil cosmic-screenshot cosmic-term code loginctl wtype zenity
 ```
 
 **6. Tradução offline (opcional):** o modelo pt → en do Argos Translate (70 MB pra baixar, 80 MB na pasta) vai pra pasta `traducao/`, que fica fora do git.
@@ -463,11 +521,21 @@ python3 -m zipfile -e traducao/pt_en.zip traducao/ && rm traducao/pt_en.zip
 ls traducao/translate-pt_en-1_9   # tem que aparecer: model  sentencepiece.model ...
 ```
 
+**7. Fechar abas pela voz (opcional):** o "Orion, fecha o YouTube" fecha as abas do Chrome por uma extensão que fica no próprio repositório. Uma vez só:
+
+```bash
+bash extensao-chrome/instalar.sh
+```
+
+Ele registra a ponte no Chrome e mostra o caminho da extensão. Depois, no Chrome: abra `chrome://extensions`, ligue o **Modo do desenvolvedor** (canto de cima, à direita), clique em **Carregar sem compactação** e escolha a pasta `extensao-chrome/extensao`. O ID tem que ser `jcghicacjacfbcoejihcabgnfkbakgaa`. Sem a extensão (ou com o Chrome fechado), o Orion avisa e não fecha nada.
+
 **Pegadinhas:**
 - `python3 -m venv` reclamando de `ensurepip`: falta um pacote do sistema, `sudo apt install python3-venv`.
 - Sem a pasta `kokoro/`, a voz cai pro espeak-ng (mais robótica). Sem ele também, o Orion só apita.
 - `nivel.py` com pico 0: veja [Quando o Orion não te ouve](#-quando-o-orion-não-te-ouve).
-- O despertador só toca com o PC ligado e o Orion rodando: com o PC suspenso, ele não acorda sozinho.
+- O despertador só toca com o PC ligado e o Orion rodando: com o PC suspenso, ele não acorda sozinho. Por isso o "já volto" não suspende com o despertador marcado.
+- Suspenso, o PC não ouve a voz: acorda com uma tecla ou o mouse, e aí é "Orion, voltei".
+- Navegador baixo e o resto normal (o Chrome ficou preso nos 30% de uma versão antiga do Orion): com um vídeo tocando, rode `pactl -f json list sink-inputs | python3 -c 'import json,sys; [print(s["index"]) for s in json.load(sys.stdin) if "chrom" in s["properties"].get("application.process.binary","")]' | xargs -r -I{} pactl set-sink-input-volume {} 100%` e volte o volume geral pro de sempre.
 - O clima precisa de internet. Sem ela, o "bom dia" pula o clima e o "Orion, clima" avisa.
 - Ditado: o reconhecedor livre do modelo pequeno erra bastante (veja os números em [Testes](#-testes)). Serve pra rascunho, não pra texto final.
 - Gravar a tela: na primeira vez, o COSMIC abre uma janela pra você escolher a tela. Depois o gravador lembra.
@@ -497,22 +565,41 @@ Iniciado pelo login, sem terminal, o Orion escreve tudo no `orion.log`. Pra para
 bash testes/rodar-testes.sh
 ```
 
-São 330 testes que rodam em um minuto e pouco e não mexem no PC. O `rodar-testes.sh` fecha o `PATH` dos testes: só entram os programas falsos de `testes/falsos/bin` e alguns básicos (`bash`, `git`, `cat`...). O `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros falsos só anotam o que receberam, e nada instalado no seu PC (Minecraft, Spotify, `wl-paste`) é chamado. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
+São 457 testes que rodam em um minuto e pouco e não mexem no PC. O `rodar-testes.sh` fecha o `PATH` dos testes: só entram os programas falsos de `testes/falsos/bin` e alguns básicos (`bash`, `git`, `cat`...). O `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros falsos só anotam o que receberam, e nada instalado no seu PC (Minecraft, Spotify, `wl-paste`) é chamado. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
 
-Os falsos da Fase 3 seguem a mesma ideia: o `wtype` anota o texto que seria digitado, o `speedtest-cli` devolve uma medição pronta, o `gpu-screen-recorder` só cria o arquivo quando recebe o sinal de parar e o `obs`, o `cosmic-files` e o `cosmic-settings` só anotam que foram abertos. No ditado e na tradução, o reconhecedor livre é trocado por um falso que devolve textos prontos, com o tempo de cada palavra.
+Os falsos seguem a mesma ideia: o `wtype` anota o texto que seria digitado, o `speedtest-cli` devolve uma medição pronta, o `gpu-screen-recorder` só cria o arquivo quando recebe o sinal de parar e o `obs`, o `cosmic-files` e o `cosmic-settings` só anotam que foram abertos. No ditado e na tradução, o reconhecedor livre é trocado por um falso que devolve textos prontos, com o tempo de cada palavra. O `zenity` falso guarda o texto e a barra da janela do contador e sabe "clicar" em Pausar ou Cancelar; o relógio falso pula horas (e simula o PC dormindo) sem esperar. No "fecha o YouTube", a ponte de verdade (`ponte.py`) conversa com um Chrome falso, e a regra da extensão (`combina.js`) roda no Node, se ele estiver instalado. Nada suspende, desliga ou fecha de verdade.
 
-**Medido com vozes sintéticas** (3 vozes naturais da Kokoro e 2 robóticas do espeak, sem ruído e com ruído leve). Não é a sua voz, então trate como estimativa:
+**Medido com vozes sintéticas** (3 vozes naturais da Kokoro e 2 robóticas do espeak, sem ruído e com ruído leve). Não é a sua voz, então trate como estimativa. O Vosk sorteia um ruído mínimo no cálculo do áudio (o *dither* do Kaldi), então a mesma fala pode mudar de uma rodada pra outra; por isso alguns números são uma faixa de 3 rodadas. "Anterior" = a versão de antes do contador, do "já volto" e do "fecha o X", medida do mesmo jeito:
 
 | O que | Resultado |
 |---|---|
-| Conversa sem "Orion" virando comando | 0 de 600 (antes das mudanças: 0 de 600) |
-| "Orion" + frase que não é comando virando comando | 1 de 80 (antes: 2 de 80) |
-| Pior caso: "Orion" + conversa ("Orion, vai chover hoje?") | 54 de 600 (antes: 59 de 600) |
+| Conversa sem "Orion" virando comando | 0 de 600 (anterior: 0 de 600) |
+| "Orion" + frase que não é comando virando comando | 1 de 80 (anterior: 1 de 80) |
+| Pior caso: "Orion" + conversa ("Orion, vai chover hoje?") | 55 de 600 (anterior: 55 de 600) |
+| Conversa logo depois de um comando, sem "Orion" (janela de continuação) | 8 de 600: 5 são "vamos jogar bola…" virando modo jogo, que ainda pede o "sim" |
+| Comando ⚡ (sem "sim") disparado por conversa | 1 de 1.280 (veja [Segurança](#-segurança)) |
+| Comandos que já existiam (740 falas: música, PC, sites, emendados) | 564 a 571 certos (anterior: 577 a 579). O 1% a menos veio das frases novas do contador e do "fecha o X" |
+| Contador ("conta vinte", "conta trinta segundos", "me avisa em dez minutos"…) | Vozes naturais: 42 de 42 sem ruído, 41 de 42 com ruído. Robóticas: 30 de 56 |
+| "Já volto" e variações | Vozes naturais: 18 de 18 sem ruído, 15 de 18 com ruído |
 | Ditado: palavras certas | Vozes naturais: 89% a 100%. Robóticas: 13% a 90% |
 | "parar ditado" sozinho, com "Orion" antes ou colado no fim do texto | 23 de 30 (vozes naturais: 18 de 18) |
 | Ditado ou conversa parando o ditado sem ninguém pedir | 0 de 380 |
 | "Como se diz… em inglês?" numa fala só, com a frase certa | Vozes naturais: 15 de 15 sem ruído, 5 de 15 com ruído. Robóticas: 1 de 20 |
 | Comandos novos (onde eu parei, ditado, internet, atualizar, fecha tudo, gravar, tradução) | 68 de 90 (vozes naturais: 53 de 54) |
+
+**Tempo de resposta**, do fim da sua fala até cada coisa acontecer. Medido com o `orion.py --dry-run` ouvindo um WAV no lugar do microfone, programas falsos, um `paplay` que espera o tempo real do áudio e a Kokoro de verdade presa em 2 núcleos; mediana de 3. "1ª vez" = frase que ainda não estava no cache de falas:
+
+| Comando | Anterior | Agora | O que mudou |
+|---|---|---|---|
+| "pausar" | 3,22 s | **0,80 s** | Calado quando dá certo e fim rápido (o Vosk fecha a fala em 0,77 s) |
+| "próxima" | 3,27 s | **0,97 s** | Calado quando dá certo |
+| "volume trinta" | 4,02 s | **0,62 s** | Calado quando dá certo e fim rápido |
+| "abre o YouTube" | 3,43 s (navegador abre em 2,37 s) | **2,83 s**, 1ª vez 3,28 s (navegador em 0,00 s) | Abre antes de falar; a fala sai do cache |
+| "modo estudo" | 18,03 s (1ª ação em 6,37 s) | **15,35 s**, 1ª vez 17,01 s (1ª ação em 0,00 s) | Telas e sites durante a fala; fala frase por frase (começa em 0,40 s, antes 1,44 s); cache |
+| "tocar principal" | 3,96 s (música em 2,91 s) | **3,24 s** (música em 2,23 s), 1ª vez 4,06 s | A fala sai do cache |
+| Largada, até o "Orion pronto" | 1,48 a 1,68 s | **1,25 a 1,30 s** | A Kokoro carrega junto com o Vosk |
+
+Testado e deixado de fora: repetir as frases rápidas na gramática também fazia o Vosk fechar a fala mais cedo, mas custou 18 acertos em 740 e 3 falsos disparos a mais. E o "fechar a aba do X" saiu da lista porque o "aba do" roubava o "abre o" (os acertos do "abre o X" caíram de 166 pra 156 em 200).
 
 ---
 
