@@ -11,7 +11,8 @@ import time
 
 from ajustes import NOME, PLAYLISTS, SPOTIFY_CMD
 from frases import normalizar
-from voz import falar
+import tempos
+from voz import falar, feito
 
 URI_VALIDA = re.compile(r"^spotify:playlist:[A-Za-z0-9]{22}$")
 MPRIS = "org.mpris.MediaPlayer2.spotify"
@@ -42,8 +43,12 @@ def _dbus(*args):
         return False, ""
 
 
-def _player(metodo, *args):
-    return _dbus(f"--dest={MPRIS}", "/org/mpris/MediaPlayer2", f"org.mpris.MediaPlayer2.Player.{metodo}", *args)[0]
+def _player(metodo, *args, efeito=True):
+    """efeito=False: o comando não conta na medição de tempo (o Pause de truque do tocar)."""
+    ok = _dbus(f"--dest={MPRIS}", "/org/mpris/MediaPlayer2", f"org.mpris.MediaPlayer2.Player.{metodo}", *args)[0]
+    if efeito:
+        tempos.marcar("efeito")
+    return ok
 
 
 def _propriedade(nome):
@@ -108,7 +113,7 @@ def tocar(playlist):
         falar("Abrindo o Spotify, Senhor.")
         if not abrir_spotify():
             return
-    _player("Pause")                              # truque antigo: algumas versões só tocam o OpenUri se estiver pausado
+    _player("Pause", efeito=False)                # truque antigo: algumas versões só tocam o OpenUri se estiver pausado
     falar(f"Tocando a playlist {playlist['nome']}, Senhor.")  # fala com a música parada, pra dar pra ouvir
     _player("OpenUri", f"string:{playlist['uri']}")
     time.sleep(1.5)
@@ -122,7 +127,7 @@ def pausar(falando=True):
         _player("Pause")                          # pausa antes de falar, pra música não abafar a voz
         print("⏸ pausado")
         if falando:
-            falar("Música pausada, Senhor.")
+            feito("Música pausada, Senhor.")
     else:
         print("⏸ o Spotify não está aberto")
         if falando:
@@ -173,7 +178,7 @@ def _no_spotify(metodo, fala):
         return False
     _player(metodo)
     print(f"⏭ {metodo}")
-    falar(fala)
+    feito(fala)
     return True
 
 
@@ -187,7 +192,7 @@ def anterior():
 
 def continuar():
     if spotify_aberto():
-        falar("Continuando a música, Senhor.")            # fala antes de soltar a música
+        feito("Continuando a música, Senhor.")            # fala antes de soltar a música
         _player("Play")
         print("▶ continuando")
     else:
@@ -222,6 +227,7 @@ def no_mudo():
 def _mudar_volume(porcento):
     porcento = max(0, min(100, porcento))
     ok = _pactl("set-sink-volume", SAIDA, f"{porcento}%")[0]
+    tempos.marcar("efeito")
     if ok:
         _pactl("set-sink-mute", SAIDA, "0")  # mudar o volume também tira do mudo
         print(f"🔉 volume: {porcento}%")
@@ -238,9 +244,9 @@ def volume(porcento):
     if _mudar_volume(porcento) is None:
         falar("Senhor, não consegui mudar o volume.")
     elif porcento >= 100:
-        falar("Volume no máximo, Senhor.")
+        feito("Volume no máximo, Senhor.")
     else:
-        falar(f"Volume em {porcento} por cento, Senhor.")
+        feito(f"Volume em {porcento} por cento, Senhor.")
 
 
 def volume_passo(passo):
@@ -250,7 +256,7 @@ def volume_passo(passo):
     if novo is None:
         falar("Senhor, não consegui mudar o volume.")
     else:
-        falar(f"Volume em {novo} por cento, Senhor.")
+        feito(f"Volume em {novo} por cento, Senhor.")
 
 
 def qual_volume():
@@ -272,7 +278,7 @@ def garantir_som(minimo):
 
 def mudo():
     """Fala antes de silenciar: no mudo o próprio Orion também fica sem voz."""
-    falar(f"Silenciando, Senhor. Para voltar, diga {NOME}, voltar o som.", agora=True)
+    feito(f"Silenciando, Senhor. Para voltar, diga {NOME}, voltar o som.", agora=True)
     if not _pactl("set-sink-mute", SAIDA, "1")[0]:
         falar("Senhor, não consegui silenciar.")
     else:
@@ -282,7 +288,7 @@ def mudo():
 def tirar_mudo():
     if _pactl("set-sink-mute", SAIDA, "0")[0]:
         print("🔊 som de volta")
-        falar("Som de volta, Senhor.")
+        feito("Som de volta, Senhor.")
     else:
         falar("Senhor, não consegui tirar do mudo.")
 
@@ -298,19 +304,36 @@ def _sons_tocando():
         sons = json.loads(out) if ok else []
     except ValueError:
         return []
-    return [(som.get("index"), som.get("properties", {}).get("application.process.binary", ""),
+    return [(som.get("index"), _programa(som.get("properties", {})),
              [c.get("value") for c in som.get("volume", {}).values() if isinstance(c, dict)], som)
             for som in (sons if isinstance(sons, list) else [])]
 
 
-def abaixar(fator):
+def _programa(propriedades):
+    """Nome do programa do som: o executável ('chrome', 'paplay') ou, se não vier (o Spotify em Flatpak não
+    manda), o nome do aplicativo. Sem isso, todo som sem executável era o mesmo programa ''."""
+    return propriedades.get("application.process.binary") or propriedades.get("application.name") or ""
+
+
+def _no_nivel(volumes, baixo):
+    """O som ainda está no volume abaixado (1% de folga)."""
+    return len(volumes) == len(baixo) and all(isinstance(v, int) and abs(v - b) <= 700 for v, b in zip(volumes, baixo))
+
+
+def abaixar(fator, presos=()):
     """Abaixa tudo o que está tocando (Spotify, vídeo no Chrome...).
-    Devolve [(índice, volumes, programa, volumes abaixados)] pra devolver depois."""
+    Devolve [(índice, volumes, programa, volumes abaixados)] pra devolver depois.
+    presos = [(programa, volumes, volumes abaixados)] que ficaram baixos de uma vez anterior (ver consertar):
+    o volume normal deles é o de antes, não o baixo de agora. Sem isso, cada "Orion" abaixava mais (30%, 9%...)."""
     abaixados = []
     for indice, programa, canais, som in _sons_tocando():
         if programa in PROPRIOS or som.get("corked") or som.get("mute") or not canais \
                 or not all(isinstance(v, int) for v in canais):
             continue  # a voz do Orion, som pausado ou no mudo: deixa quieto
+        preso = next((p for p in presos if p[0] == programa and _no_nivel(canais, p[2])), None)
+        if preso:  # já está baixo: só lembra o volume normal, pra devolver certo no fim
+            abaixados.append((indice, preso[1], programa, canais))
+            continue
         baixo = [int(v * fator) for v in canais]
         if _pactl("set-sink-input-volume", str(indice), *map(str, baixo))[0]:
             abaixados.append((indice, canais, programa, baixo))
@@ -322,16 +345,43 @@ def abaixar(fator):
 def devolver(abaixados):
     """Volta cada som pro volume que ele tinha antes do 'Orion'. Se o programa trocou de som enquanto estava
     abaixado (vídeo ou aba nova no Chrome), o PipeWire guarda o volume baixo pra ele e o som novo já nasce
-    baixo: esse som novo, do mesmo programa e com o volume abaixado, também volta."""
+    baixo: esse som novo, do mesmo programa e com o volume abaixado, também volta.
+    Devolve os presos: [(programa, volumes, volumes abaixados)] de som que SUMIU abaixado (aba fechada, vídeo
+    que acabou) sem som novo no lugar. O PipeWire guardou o volume baixo, e o próximo som deles vai nascer
+    baixo: quem chamou fica de olho com consertar()."""
     if not abaixados:
-        return
+        return []
     indices = {a[0] for a in abaixados}
     agora = _sons_tocando()
+    presos = []
     for indice, canais, programa, baixo in abaixados:
-        _pactl("set-sink-input-volume", str(indice), *map(str, canais))
+        voltou = _pactl("set-sink-input-volume", str(indice), *map(str, canais))[0]
         for outro, prog, vol, _ in agora:
-            if outro not in indices and prog == programa and len(vol) == len(baixo) \
-                    and all(isinstance(v, int) and abs(v - b) <= 700 for v, b in zip(vol, baixo)):  # 1% de folga
-                _pactl("set-sink-input-volume", str(outro), *map(str, canais))
+            if outro not in indices and prog == programa and _no_nivel(vol, baixo):
+                voltou = _pactl("set-sink-input-volume", str(outro), *map(str, canais))[0] or voltou
                 indices.add(outro)
+        if not voltou and all(p[0] != programa for p in presos):
+            presos.append((programa, canais, baixo))
     print("🔊 som de volta ao normal")
+    if presos:
+        print(f"👀 o som de {', '.join(p[0] for p in presos)} sumiu abaixado: fico de olho no próximo")
+    return presos
+
+
+def consertar(presos):
+    """Som novo de um programa preso (ver devolver) que nasceu no volume abaixado: volta pro normal.
+    Devolve os presos que ainda não apareceram."""
+    if not presos:
+        return []
+    sons, sobra = _sons_tocando(), []
+    for programa, canais, baixo in presos:
+        achou = False
+        for indice, prog, vol, _ in sons:
+            if prog == programa and _no_nivel(vol, baixo) \
+                    and _pactl("set-sink-input-volume", str(indice), *map(str, canais))[0]:
+                achou = True
+        if achou:
+            print(f"🔊 {programa}: o som novo nasceu baixo (lembrança do PipeWire) e voltou ao normal")
+        else:
+            sobra.append((programa, canais, baixo))
+    return sobra

@@ -19,7 +19,7 @@ import musica
 import sistema
 from ajustes import APT_HISTORICO, BRILHO_DIA, BRILHO_NOITE, GRAVAR_OPCOES, MONITOR_DDC, VOLUME_NOITE
 from relogio import duracao_falada, extenso
-from voz import falar
+from voz import falar, feito
 
 RAIZ = os.environ.get("ORION_RAIZ", "/")  # nos testes: um /proc e um /sys falsos
 
@@ -391,6 +391,11 @@ def gravando():
     return bool(_gravacao and _gravacao["proc"].poll() is None)
 
 
+def atualizando():
+    """True enquanto a atualização do sistema que o Orion começou está rodando."""
+    return bool(_atualizacao and _atualizacao.is_alive())
+
+
 def _ja_escolheu_a_tela():
     """O gravador guarda a tela escolhida no portal (-restore-portal-session): depois da 1ª vez, não pergunta."""
     return any(os.path.exists(os.path.expanduser(p)) for p in (
@@ -505,7 +510,7 @@ def mudar_brilho(porcento, dry_run):
 
 def brilho(porcento, dry_run):
     if mudar_brilho(porcento, dry_run):
-        falar(f"Brilho em {porcento} por cento, Senhor.")
+        feito(f"Brilho em {porcento} por cento, Senhor.")
 
 
 def brilho_passo(passo, dry_run):
@@ -517,7 +522,7 @@ def brilho_passo(passo, dry_run):
         return
     novo = max(0, min(100, atual + passo))
     if mudar_brilho(novo, dry_run):
-        falar(f"Brilho em {novo} por cento, Senhor.")
+        feito(f"Brilho em {novo} por cento, Senhor.")
 
 
 def modo_noite(dry_run):

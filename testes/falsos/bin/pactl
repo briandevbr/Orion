@@ -12,7 +12,7 @@ case "$1" in
     set-sink-mute) if [ "$3" = 1 ]; then echo yes > "$F/mudo"; else echo no > "$F/mudo"; fi ;;
     -f) cat "$F/sink-inputs.json" 2> /dev/null || echo '[]' ;;
     list) cat "$F/fontes" 2> /dev/null || exit 1 ;;   # "pactl list short sources"; sem o arquivo = erro
-    set-sink-input-volume) : ;;
+    set-sink-input-volume) grep -Eq "\"index\": *$2[,} ]" "$F/sink-inputs.json" 2> /dev/null || exit 1 ;;  # som que sumiu: erro
     *) exit 1 ;;
 esac
 exit 0

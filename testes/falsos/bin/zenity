@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# FALSO: não abre janela nenhuma; anota os argumentos, o tema e o que o Orion escreveu (texto e barra).
+# FAKE_ZENITY=cancelar: finge que você clicou em Cancelar (sai com o ZENITY_CANCEL, como o de verdade).
+# FAKE_ZENITY=botao: finge que você clicou no botão extra uma vez (escreve o nome dele e sai com 1, como o de verdade).
+pasta="${ORION_FAKES:?}/zenity-janela"
+mkdir -p "$pasta"
+args="$*"
+echo "zenity ${args//$'\n'/\\n} | tema=${XDG_CONFIG_HOME:-nenhum} | cancel=${ZENITY_CANCEL:-} esc=${ZENITY_ESC:-}" >> "$ORION_FAKES/log"
+while IFS= read -r linha; do
+    case "$linha" in
+        "#"*) printf '%s\n' "${linha#\# }" > "$pasta/texto" ;;
+        *) printf '%s\n' "$linha" > "$pasta/barra" ;;
+    esac
+    if [ "${FAKE_ZENITY:-}" = cancelar ]; then
+        echo "zenity: clicou em Cancelar" >> "$ORION_FAKES/log"
+        exit "${ZENITY_CANCEL:-1}"
+    fi
+    if [ "${FAKE_ZENITY:-}" = botao ] && [ ! -e "$pasta/clicou" ]; then  # clica uma vez só
+        : > "$pasta/clicou"
+        for a in "$@"; do [[ "$a" == --extra-button=* ]] && printf '%s\n' "${a#--extra-button=}"; done
+        echo "zenity: clicou no botão extra" >> "$ORION_FAKES/log"
+        exit 1
+    fi
+done
+echo "zenity: fechou (entrada acabou)" >> "$ORION_FAKES/log"

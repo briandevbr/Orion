@@ -7,6 +7,7 @@ import shutil
 import subprocess
 
 import musica
+import tempos
 from ajustes import DOTFILES, SITE_FILMES
 from voz import falar
 
@@ -24,8 +25,10 @@ TELAS = {
 def abrir(cmd, pasta=None):
     """Abre um programa em segundo plano (o Orion não espera ele fechar). None se não deu."""
     try:
-        return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, start_new_session=True, cwd=pasta)
+        tempos.marcar("efeito")
+        return proc
     except OSError as e:
         print(f"⚠ não consegui abrir {cmd[0]}: {e}")
         return None
@@ -46,7 +49,8 @@ ENERGIA = {
 
 
 def com_barra(acao, dry_run):
-    """Abre a mesma barra do Super+End antes de desligar ou reiniciar. Cancelar (Esc ou botão) não faz nada."""
+    """Abre a mesma barra do Super+End antes de desligar ou reiniciar, sem falar nada antes (a barra é o aviso).
+    Cancelar (Esc ou botão) não faz nada."""
     e = ENERGIA[acao]
     script = script_dotfiles("desligar-hacker.sh")
     if not script:  # sem o dotfiles: do jeito simples
@@ -59,10 +63,9 @@ def com_barra(acao, dry_run):
         subprocess.run(e["cmd"])
         return
     if dry_run:
-        falar(f"Simulação, Senhor. Vou mostrar a tela de {acao}, sem {acao}.")
+        print(f"🧪 [dry-run] a barra de {acao} aparece com DRY_RUN=1: o script não executa nada")
         env = dict(os.environ, DRY_RUN="1")       # o próprio script não desliga no modo teste
     else:
-        falar(e["fala"])
         env = None
     # desligar: o script já desliga por padrão. Reiniciar: o comando vai depois do --barra
     cmd = ["bash", script, "--barra"] + ([] if acao == "desligar" else e["cmd"])
@@ -110,16 +113,20 @@ def bloquear(dry_run, falando=True):
     return ok
 
 
-def suspender(dry_run):
-    """Pausa a música e suspende (o PC dorme; a tecla ou o mouse acordam)."""
+def suspender(dry_run, pausar_musica=True):
+    """Pausa a música e suspende na hora (o PC dorme; a tecla ou o mouse acordam). Não fala antes nem depois:
+    o systemctl volta antes do PC dormir, e uma fala gerada agora só ia tocar quando ele acordasse.
+    A tela tranca antes de dormir: o bloqueio do COSMIC segura a suspensão (inibidor do logind) até aparecer."""
     if dry_run:
         print("🧪 [dry-run] aqui eu rodaria: systemctl suspend  (NÃO executado)")
         falar("Simulação, Senhor. Eu suspenderia agora.")
-        return
-    musica.pausar(falando=False)
-    falar("Suspendendo, Senhor. Até já.")
-    if not _rodar(["systemctl", "suspend"]):
+        return True
+    if pausar_musica:
+        musica.pausar(falando=False)
+    ok = _rodar(["systemctl", "suspend"])
+    if not ok:
         falar("Senhor, não consegui suspender.")
+    return ok
 
 
 def mudar_telas(opcao, dry_run, falando=True):
@@ -132,6 +139,7 @@ def mudar_telas(opcao, dry_run, falando=True):
     if falando:
         falar(TELAS[opcao])
     env = dict(os.environ, DRY_RUN="1") if dry_run else None
+    tempos.marcar("efeito")
     try:
         r = subprocess.run(["bash", script, opcao], env=env, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
@@ -149,10 +157,10 @@ def abrir_site(url, fala):
     if not shutil.which("xdg-open"):
         falar("Senhor, não achei o navegador.")
         return False
+    abrir(["xdg-open", url])  # abre antes de falar: o navegador carrega enquanto ele fala
+    print(f"🌐 abrindo {url}")
     if fala:
         falar(fala)
-    abrir(["xdg-open", url])
-    print(f"🌐 abrindo {url}")
     return True
 
 

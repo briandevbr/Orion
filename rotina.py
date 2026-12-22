@@ -14,7 +14,8 @@ from datetime import timedelta
 
 import musica
 import sistema
-from ajustes import AGENDA, CIDADE, CLIMA_URL, FECHAR_NO_MODO_JOGO, FECHAR_TUDO, MINECRAFT_CMD, NOME, SITE_FILMES
+from ajustes import (AGENDA, CIDADE, CLIMA_URL, FECHAR_NO_MODO_JOGO, FECHAR_TUDO, MINECRAFT_CMD, NOME, SAIR_SUSPENDE,
+                     SITE_FILMES)
 from relogio import duracao_falada, extenso
 from voz import falar, juntar_lista
 
@@ -108,6 +109,27 @@ def fechar_tudo(dry_run):
         falar("Não tinha nada aberto para fechar, Senhor.")
 
 
+def fechar_app(dry_run, app):
+    """'Orion, fecha o Spotify': SIGTERM no processo exato do APPS (pkill -x). Os PROTEGIDOS nunca fecham."""
+    nome, processo = app["nome"], app.get("processo")
+    if not processo:
+        falar(f"Senhor, {nome} eu ainda não sei fechar.")
+        return
+    if processo in PROTEGIDOS or "orion" in processo.lower():
+        print(f"🛡 {processo} está protegido: não fecho")
+        falar(f"Senhor, {nome} eu não fecho: está na lista de protegidos.")
+        return
+    fechou = fechar_programas(dry_run, {nome: processo})
+    if dry_run:
+        falar(f"Simulação, Senhor. Eu fecharia {nome}.")
+    elif fechou:
+        falar(f"Fechei {nome}, Senhor.")
+    else:
+        aberto = "abertas" if nome.startswith("as ") else "abertos" if nome.startswith("os ") else \
+            "aberta" if nome.startswith("a ") else "aberto"
+        falar(f"{nome[0].upper()}{nome[1:]} não estava{'m' if aberto.endswith('s') else ''} {aberto}, Senhor.")
+
+
 # ------------------------------ MODO CINEMA ------------------------------
 def modo_cinema(dry_run):
     """Pausa a música, deixa só o monitor (Super+P) e abre o site de filmes."""
@@ -119,11 +141,13 @@ def modo_cinema(dry_run):
 
 # ------------------------------ TÔ SAINDO / VOLTEI ------------------------------
 class Ausencia:
-    """'Tô saindo': pausa a música e tranca a tela. 'Voltei': diz quanto tempo você ficou fora
-    e solta a música de novo, se ela estava tocando."""
+    """'Já volto': pausa a música, TRANCA a tela e, com SAIR_SUSPENDE, suspende (nessa ordem).
+    'Voltei': diz quanto tempo você ficou fora (relógio de parede: conta o tempo dormindo) e solta a música de
+    novo, se ela estava tocando. impedimento() diz por que não suspender agora (ou None)."""
 
-    def __init__(self, relogio):
+    def __init__(self, relogio, impedimento=lambda: None):
         self.relogio = relogio
+        self.impedimento = impedimento
         self.saiu_em = None
         self.tocava = False
 
@@ -132,9 +156,25 @@ class Ausencia:
         if self.tocava:
             musica.pausar(falando=False)
         self.saiu_em = self.relogio.agora()
-        falar("Até mais, Senhor. Vou trancar a tela, e o monitor apaga sozinho daqui a pouco. "
-              f"Quando voltar, diga {NOME}, voltei.")
-        sistema.bloquear(dry_run, falando=False)
+        motivo = self.impedimento() if SAIR_SUSPENDE else None
+        suspende = SAIR_SUSPENDE and motivo is None
+        if suspende:  # fala ANTES: depois do suspend, a fala só ia tocar quando ele acordasse
+            falar(f"Até mais, Senhor. Vou trancar a tela e suspender. Pra acordar, aperte uma tecla, "
+                  f"e depois diga {NOME}, voltei.")
+        elif motivo:
+            falar(f"Até mais, Senhor. Só vou trancar a tela, sem suspender: {motivo}. "
+                  f"Quando voltar, diga {NOME}, voltei.")
+        else:
+            falar("Até mais, Senhor. Vou trancar a tela, e o monitor apaga sozinho daqui a pouco. "
+                  f"Quando voltar, diga {NOME}, voltei.")
+        trancou = sistema.bloquear(dry_run, falando=False)
+        if not suspende:
+            return
+        if not trancou:  # nunca suspende com a tela aberta
+            falar("Senhor, não consegui trancar a tela, então não suspendi.")
+            return
+        print("💤 já volto: tela trancada, suspendendo")
+        sistema.suspender(dry_run, pausar_musica=False)
 
     def voltar(self):
         if self.saiu_em is None:

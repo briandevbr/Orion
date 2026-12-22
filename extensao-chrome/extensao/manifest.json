@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Orion: fechar abas",
+  "version": "1.0",
+  "description": "Fecha as abas que o Orion pede (só as dos sites da lista dele). Não lê páginas nem histórico.",
+  "permissions": ["tabs", "nativeMessaging", "alarms"],
+  "background": {"service_worker": "fundo.js", "type": "module"},
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwIgF/kkYNhVCsRJjb7SNq8FgYV3RQJbuG6jF/AZpfX2xIG+1buoXEhIlZUuYjz4jgRx2CwHrQCYrv9Uea6lJOPk2h72rwLazcDBcFRT7NVo2lDyNOxm6qKsUnCt5M+dLDc2r3u0gjwaKfKFCGXKGBI8xOy+wGT8dyYCPkiGtcY7u+v2bR0lDJXITy2ecupj/KpdXBeRH3zY71EktL6q0gwRJXp9odna+AHzcxTozxCdheDpdZDOMOagh+e5IlSx3b6bfNQes1VSf8xoV74zBQsQsyQouQng3aAWw60Q+LSrlGK+eKYdbqL97aupHL0nsiUwK1lE80z/Enq38lKhFQwIDAQAB"
+}

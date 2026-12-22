@@ -5,6 +5,7 @@ Cada cenário cria um Orion, "fala" frases pra ele (como se viessem do Vosk) e c
 o que ele respondeu (as falas), o que mostrou no terminal e o que os programas falsos anotaram.
 """
 
+import base64
 import contextlib
 import io
 import json
@@ -28,6 +29,7 @@ if any(d.rstrip("/") in ("/bin", "/usr/bin", "/usr/local/bin", "/usr/games", "/s
 DOTFILES_TESTE = os.environ["ORION_DOTFILES"]
 PL = {"treino": {"nome": "treino", "uri": "spotify:playlist:" + "A" * 22}}
 FALAS = []
+CALADO = "🤐 "  # o voz.feito() calado (SEM_FEEDBACK) mostra a fala só no terminal, com isto na frente
 AGORA = [0.0]  # relógio falso do Orion (o despertador usa a hora de verdade)
 
 
@@ -80,7 +82,8 @@ def conferir(nome, erros):
 def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_tem=(),
             dry=False, spotify="Playing", ambiente=None, antes=None, depois=None, sem=()):
     """falas = [(segundo, "orion pausar", confiança)]; frase None = só o tempo passa.
-    sem = programas falsos que somem durante o cenário (o de verdade não está no PATH dos testes)."""
+    sem = programas falsos que somem durante o cenário (o de verdade não está no PATH dos testes).
+    Fala esperada que começa com CALADO ("🤐 Música pausada, Senhor."): deu certo e ficou calada (SEM_FEEDBACK)."""
     time.sleep(0.05)  # deixa terminar o que ficou em segundo plano no cenário anterior
     arquivo("log", "")
     arquivo("spotify", spotify)
@@ -108,6 +111,7 @@ def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_t
                     ir.ouviu([(frases.normalizar(w), conf) for w in frase.split()])
             if depois:
                 depois(ir)
+            ir.encerrar()  # fecha as janelas do contador (o zenity falso) antes do próximo cenário
     finally:
         for p in sem:
             os.rename(os.path.join(FAKES, p), os.path.join(FAKES, "bin", p))
@@ -118,7 +122,10 @@ def cenario(nome, falas, falou=(), nao_falou=(), saida=(), log_tem=(), log_nao_t
                 os.environ[k] = v
     esperar_log(log_tem)
     falado, texto, registro = " | ".join(FALAS), tela.getvalue(), log()
-    erros = [f"faltou a fala: {x!r}  (falou: {falado!r})" for x in falou if x not in falado]
+    calados = [x[len(CALADO):] for x in falou if x.startswith(CALADO)]
+    erros = [f"faltou a fala: {x!r}  (falou: {falado!r})" for x in falou if not x.startswith(CALADO) and x not in falado]
+    erros += [f"devia ficar calado: {x!r}" for x in calados if x in falado]
+    erros += [f"faltou no terminal: {CALADO}{x!r}" for x in calados if CALADO + x not in texto]
     erros += [f"não devia falar: {x!r}" for x in nao_falou if x in falado]
     erros += [f"faltou no terminal: {x!r}" for x in saida if x not in texto]
     erros += [f"faltou no log: {x!r}" for x in log_tem if x not in registro]
@@ -132,9 +139,9 @@ cenario("tocar playlist", [(1, "orion tocar treino", .95)], ["Tocando a playlist
 cenario("tocar com o Spotify fechado: abre e toca", [(1, "orion tocar treino", .95)],
         ["Abrindo o Spotify, Senhor.", "Tocando a playlist treino, Senhor."], spotify="fechado",
         log_tem=["flatpak run com.spotify.Client", "OpenUri"])
-cenario("pausar", [(1, "orion pausar", .95)], ["Música pausada, Senhor."], log_tem=["Player.Pause"])
+cenario("pausar", [(1, "orion pausar", .95)], [CALADO + "Música pausada, Senhor."], log_tem=["Player.Pause"])
 cenario("pausar com o Spotify fechado", [(1, "orion pausar", .95)], ["O Spotify está fechado, Senhor."], spotify="fechado")
-cenario("continuar", [(1, "orion continuar", .95)], ["Continuando a música, Senhor."], spotify="Paused",
+cenario("continuar", [(1, "orion continuar", .95)], [CALADO + "Continuando a música, Senhor."], spotify="Paused",
         log_tem=["Player.Play"])
 
 for f in ("que música é essa", "o que está tocando", "nome da música"):
@@ -144,9 +151,9 @@ cenario("que música é essa (pausada)", [(1, "orion qual é a música", .95)],
 cenario("que música é essa (Spotify fechado)", [(1, "orion que música é essa", .95)],
         ["O Spotify está fechado, Senhor."], spotify="fechado")
 
-cenario("próxima", [(1, "orion próxima", .95)], ["Próxima música, Senhor."], log_tem=["Player.Next"])
-cenario("pular música", [(1, "orion pular música", .95)], ["Próxima música, Senhor."], log_tem=["Player.Next"])
-cenario("voltar", [(1, "orion voltar", .95)], ["Voltando a música, Senhor."], log_tem=["Player.Previous"])
+cenario("próxima", [(1, "orion próxima", .95)], [CALADO + "Próxima música, Senhor."], log_tem=["Player.Next"])
+cenario("pular música", [(1, "orion pular música", .95)], [CALADO + "Próxima música, Senhor."], log_tem=["Player.Next"])
+cenario("voltar", [(1, "orion voltar", .95)], [CALADO + "Voltando a música, Senhor."], log_tem=["Player.Previous"])
 cenario("próxima com o Spotify fechado", [(1, "orion próxima", .95)], ["O Spotify está fechado, Senhor."],
         spotify="fechado", log_nao_tem=["Player.Next"])
 
@@ -177,20 +184,20 @@ def cenario_estado(nome, falas, falou, estado, **kw):
         print(f"     ❌ {erro[0]}")
 
 
-cenario_estado("volume trinta", [(1, "orion volume trinta", .95)], ["Volume em 30 por cento, Senhor."], ("volume", "30"))
+cenario_estado("volume trinta", [(1, "orion volume trinta", .95)], [CALADO + "Volume em 30 por cento, Senhor."], ("volume", "30"))
 cenario_estado("volume em oitenta por cento", [(1, "orion volume oitenta por cento", .95)],
-               ["Volume em 80 por cento, Senhor."], ("volume", "80"))
-cenario_estado("volume máximo", [(1, "orion volume no máximo", .95)], ["Volume no máximo, Senhor."], ("volume", "100"))
-cenario_estado("aumentar o volume (+10)", [(1, "orion aumentar o volume", .95)], ["Volume em 60 por cento, Senhor."],
+               [CALADO + "Volume em 80 por cento, Senhor."], ("volume", "80"))
+cenario_estado("volume máximo", [(1, "orion volume no máximo", .95)], [CALADO + "Volume no máximo, Senhor."], ("volume", "100"))
+cenario_estado("aumentar o volume (+10)", [(1, "orion aumentar o volume", .95)], [CALADO + "Volume em 60 por cento, Senhor."],
                ("volume", "60"))
-cenario_estado("mais baixo (-10)", [(1, "orion mais baixo", .95)], ["Volume em 40 por cento, Senhor."], ("volume", "40"))
-cenario_estado("aumentar não passa de 100", [(1, "orion mais alto", .95)], ["Volume em 100 por cento, Senhor."],
+cenario_estado("mais baixo (-10)", [(1, "orion mais baixo", .95)], [CALADO + "Volume em 40 por cento, Senhor."], ("volume", "40"))
+cenario_estado("aumentar não passa de 100", [(1, "orion mais alto", .95)], [CALADO + "Volume em 100 por cento, Senhor."],
                ("volume", "100"), antes=lambda: arquivo("volume", "95"))
 cenario("qual é o volume", [(1, "orion qual é o volume", .95)], ["O volume está em 50 por cento, Senhor."])
-cenario_estado("mudo: fala antes e silencia", [(1, "orion mudo", .95)], ["Silenciando, Senhor."], ("mudo", "yes"))
-cenario_estado("voltar o som", [(1, "orion voltar o som", .95)], ["Som de volta, Senhor."], ("mudo", "no"),
+cenario_estado("mudo: fala antes e silencia", [(1, "orion mudo", .95)], [CALADO + "Silenciando, Senhor."], ("mudo", "yes"))
+cenario_estado("voltar o som", [(1, "orion voltar o som", .95)], [CALADO + "Som de volta, Senhor."], ("mudo", "no"),
                antes=lambda: arquivo("mudo", "yes"))
-cenario_estado("volume tira do mudo", [(1, "orion volume vinte", .95)], ["Volume em 20 por cento, Senhor."],
+cenario_estado("volume tira do mudo", [(1, "orion volume vinte", .95)], [CALADO + "Volume em 20 por cento, Senhor."],
                ("mudo", "no"), antes=lambda: arquivo("mudo", "yes"))
 cenario("sem pactl: avisa", [(1, "orion volume trinta", .95)], ["Senhor, não consegui mudar o volume."],
         sem=["pactl"])
@@ -287,6 +294,85 @@ def som_trocado(ir):
     _sem("set-sink-input-volume 51")
 
 
+def chrome(*sons):
+    """sink-inputs.json só com sons do Chrome: (índice, volume dos 2 canais)."""
+    arquivo("sink-inputs.json", json.dumps([
+        {"index": i, "corked": False, "mute": False, "properties": {"application.process.binary": "chrome"},
+         "volume": {"front-left": {"value": v}, "front-right": {"value": v}}} for i, v in sons]))
+
+
+def aba_fechada_abaixada(ir):
+    """A aba do vídeo fechou enquanto estava abaixada: o PipeWire guardou 30% pro Chrome e o próximo vídeo
+    nascia baixo pra sempre (o Senhor precisou de 150% no volume). Agora o som novo volta sozinho; um som do
+    Chrome que o Senhor deixou em outro volume não é mexido."""
+    chrome((60, 65536))
+    ir.t = 1
+    ir.parcial(PARCIAL)
+    _com("set-sink-input-volume 60 19660 19660")
+    chrome()  # a aba fechou
+    ir.ouviu([("orion", .95), ("pausar", 1)])
+    ir.som_de_volta(fim_da_conversa=True)
+    assert ir.presos, "não percebeu que o som sumiu abaixado"
+    chrome((61, 19660), (62, 40000))  # vídeo novo nasceu baixo; o 62 é um volume que o Senhor escolheu
+    ir.t = 30
+    ir.som_de_volta()
+    _com("set-sink-input-volume 61 65536 65536")
+    _sem("set-sink-input-volume 62")
+    assert not ir.presos, "continuou de olho depois de consertar"
+
+
+def nao_abaixa_mais_a_cada_orion(ir):
+    """Som que ficou preso baixo e o Senhor chama o Orion de novo: não abaixa de 30% pra 9%, e no fim volta pro
+    volume de ANTES (100%), não pros 30%."""
+    chrome((60, 65536))
+    ir.t = 1
+    ir.parcial(PARCIAL)
+    chrome()
+    ir.som_de_volta(fim_da_conversa=True)
+    chrome((61, 19660))
+    ir.t = 1.5  # antes da vigia passar: o "Orion" chega primeiro
+    ir.parcial(PARCIAL)
+    _sem("set-sink-input-volume 61 5898")
+    ir.ouviu([("orion", .95), ("pausar", 1)])
+    ir.som_de_volta(fim_da_conversa=True)
+    _com("set-sink-input-volume 61 65536 65536")
+    _sem("set-sink-input-volume 61 19660")
+
+
+def vigia_acaba(ir):
+    """Depois de VIGIAR_PRESOS, ele para de olhar: som baixo do Chrome fica como está."""
+    chrome((60, 65536))
+    ir.t = 1
+    ir.parcial(PARCIAL)
+    chrome()
+    ir.som_de_volta(fim_da_conversa=True)
+    chrome((61, 19660))
+    ir.t = 1 + I.VIGIAR_PRESOS + 5
+    ir.som_de_volta()
+    _sem("set-sink-input-volume 61")
+    assert not ir.presos, "ficou de olho pra sempre"
+
+
+def sem_executavel(ir):
+    """Som sem 'application.process.binary' (Spotify em Flatpak): vale o nome do aplicativo. Um som preso do
+    Spotify não conserta o som de outro programa que também não manda o executável."""
+    def sons(*lista):
+        arquivo("sink-inputs.json", json.dumps([
+            {"index": i, "corked": False, "mute": False, "properties": {"application.name": nome},
+             "volume": {"front-left": {"value": v}, "front-right": {"value": v}}} for i, nome, v in lista]))
+    sons((70, "Spotify", 65536))
+    ir.t = 1
+    ir.parcial(PARCIAL)
+    sons()
+    ir.som_de_volta(fim_da_conversa=True)
+    assert ir.presos and ir.presos[0][0] == "Spotify", f"programa errado: {ir.presos}"
+    sons((71, "Outro Programa", 19660), (72, "Spotify", 19660))
+    ir.t = 30
+    ir.som_de_volta()
+    _com("set-sink-input-volume 72 65536 65536")
+    _sem("set-sink-input-volume 71")
+
+
 def desliga_com_sinal(ir):
     """pkill (SIGTERM) e fechar o terminal (SIGHUP) desligam pelo caminho normal, que devolve o volume."""
     import signal
@@ -315,16 +401,20 @@ def outra_palavra(ir):
     assert "set-sink-input-volume" not in log(), "abaixou sem ouvir 'orion'"
 
 
-teste("abaixa no 'orion' e devolve no fim do comando", comando_inteiro, falou=["Música pausada, Senhor."])
+teste("abaixa no 'orion' e devolve no fim do comando", comando_inteiro, falou=[CALADO + "Música pausada, Senhor."])
 teste("'orion' sozinho: continua abaixado até o comando", orion_sozinho, falou=["Pode falar, Senhor."])
 teste("som trocado enquanto abaixado (vídeo novo): o som novo também volta", som_trocado)
+teste("aba fechada enquanto abaixada: o próximo vídeo nasce baixo e volta sozinho", aba_fechada_abaixada)
+teste("som preso baixo + 'Orion' de novo: não abaixa mais, e volta pro volume de antes", nao_abaixa_mais_a_cada_orion)
+teste("a vigia do som preso acaba depois de VIGIAR_PRESOS", vigia_acaba)
+teste("som sem executável (Spotify Flatpak): usa o nome do aplicativo", sem_executavel)
 teste("pkill e fechar o terminal: desliga pelo caminho que devolve o volume", desliga_com_sinal,
       saida=["desligado (sinal SIGTERM)", "desligado (sinal SIGHUP)"])
 teste("'orion' que não virou frase: devolve depois de 10 s", alarme_falso)
 teste("--ouvir não abaixa nada", no_diagnostico)
 teste("sem 'orion' não abaixa", outra_palavra)
 teste("confirmação: só devolve depois da resposta", lambda ir: (
-    ir.parcial(PARCIAL), ir.ouviu([("orion", .95), ("desligar", 1), ("o", 1), ("computador", 1)]),
+    ir.parcial(PARCIAL), ir.ouviu([("orion", .95), ("modo", 1), ("jogo", 1)]),
     ir.som_de_volta(fim_da_conversa=True), _sem(DEVOLVE),
     setattr(ir, "t", 3), ir.ouviu([("nao", 1)]), ir.som_de_volta(fim_da_conversa=True), _com(DEVOLVE)))
 
@@ -442,7 +532,8 @@ teste("reiniciou o Orion 10 min depois da hora: toca", lambda ir: reinicio(ir, 1
 teste("reiniciou 2 h depois: descarta", lambda ir: reinicio(ir, 120, False))
 
 # ================================ ESTUDO ================================
-ESTUDO = ["escolher-telas estender", "xdg-open https://www.notion.so/", "xdg-open https://www.freecodecamp.org/learn",
+NOTION = "https://app.notion.com/p/Ambiente-Dev-Terminal-Git-33a34cb0f79180c1b8e3f00794c462a1"  # o que você pediu
+ESTUDO = ["escolher-telas estender", f"xdg-open {NOTION}", "xdg-open https://www.freecodecamp.org/learn",
           "OpenUri string:spotify:playlist:64GNvwaAr0YcwYna3jHRgw"]
 for f in ("modo estudo", "hora de estudar", "vamos estudar", "liga o modo estudo", "quero estudar"):
     cenario(f"{f}: estende, Notion, freeCodeCamp e o lo-fi (sem VS Code)", [(1, "orion " + f, .95)],
@@ -456,6 +547,68 @@ cenario("modo estudo ignora a playlist 'estudo' do playlists.json", [(1, "orion 
         depois=lambda ir: PL.pop("estudo"))
 cenario("modo estudo (dry-run): a tela só é simulada", [(1, "orion modo estudo", .95)], ["Bons estudos, Senhor."],
         dry=True, log_tem=["escolher-telas estender DRY_RUN=1"])
+TRILHA = {"java": "https://www.freecodecamp.org/portuguese/learn/javascript-v9/",
+          "design": "https://www.freecodecamp.org/portuguese/learn/responsive-web-design-v9/"}
+for _trilha, _url in TRILHA.items():
+    for f in ("modo estudo {}", "estudar {}", "vamos estudar {}", "bora estudar {}"):
+        cenario(f"{f.format(_trilha)}: modo estudo com o freeCodeCamp na trilha (sem VS Code)",
+                [(1, "orion " + f.format(_trilha), .95)], ["Modo estudo de", "Bons estudos, Senhor."],
+                log_tem=["escolher-telas estender", f"xdg-open {NOTION}", f"xdg-open {_url}",
+                         "OpenUri string:spotify:playlist:64GNvwaAr0YcwYna3jHRgw"],
+                log_nao_tem=["code ", "freecodecamp.org/learn", "escolher-telas notebook"])
+cenario("abrir o Notion: a página do ambiente dev", [(1, "orion abrir o no chão", .95)], ["Abrindo o Notion, Senhor."],
+        log_tem=[f"xdg-open {NOTION}"])
+import conferir as conferir_mod  # noqa: E402
+
+
+def ajustes_errados():
+    a = {"SITES": {"bom": {"nome": "o Bom", "url": "https://bom.com/", "falado": ["bom"]},
+                   "sem_url": {"nome": "x", "falado": ["x"]},
+                   "comando": {"nome": "x", "url": "javascript:alert(1)", "falado": ["x"]},
+                   "espaco": {"nome": "x", "url": "https://a.com/ ; rm -rf ~", "falado": ["x"]}},
+         "TRILHAS": {"java": {"nome": "JavaScript", "url": "https://x.org/js/", "falado": ["java"]},
+                     "vazia": {"nome": "", "url": "https://x.org/", "falado": []}},
+         "APPS": {"ok": {"nome": "o ok", "falado": ["ok"], "cmd": ["ok"]}, "cmd_texto": {"nome": "x", "falado": ["x"], "cmd": "rm -rf"}},
+         "SEM_FEEDBACK": "pausar", "SEM_CONFIRMAR": ["desligar", 3], "FORA_DA_JANELA": [],
+         "TRAVA_SEM_CONFIRMAR": "dez", "MAX_EMENDADOS": 2.5, "JANELA_CONTINUACAO": 99,
+         "UNIDADES_DE_TEMPO": {"minuto": {"falado": ["minuto", "minutos"], "segundos": 60, "ate": 60},
+                               "dia": {"falado": ["dia"], "segundos": 86400, "ate": 3},
+                               "zero": {"falado": ["x", "xs"], "segundos": 0, "ate": 5},
+                               "enorme": {"falado": ["x", "xs"], "segundos": 1, "ate": 1000}},
+         "FRASES_CONTADOR": ["conta {}", "conta", "conta {} {}"], "UNIDADE_SEM_NOME": "semana",
+         "MAX_CONTADORES": 0}
+    with contextlib.redirect_stdout(io.StringIO()):
+        avisos = conferir_mod.conferir_ajustes(a)
+    assert list(a["SITES"]) == ["bom"], f"sobrou site errado: {list(a['SITES'])}"
+    assert list(a["TRILHAS"]) == ["java"] and list(a["APPS"]) == ["ok"], (a["TRILHAS"], a["APPS"])
+    assert a["SEM_FEEDBACK"] == [] and a["SEM_CONFIRMAR"] == ["desligar"], (a["SEM_FEEDBACK"], a["SEM_CONFIRMAR"])
+    assert (a["TRAVA_SEM_CONFIRMAR"], a["MAX_EMENDADOS"], a["JANELA_CONTINUACAO"]) == (10.0, 8, 2.5) \
+        and len(avisos) == 16, (a["TRAVA_SEM_CONFIRMAR"], a["MAX_EMENDADOS"], avisos)
+    assert list(a["UNIDADES_DE_TEMPO"]) == ["minuto"] and a["FRASES_CONTADOR"] == ["conta {}"] \
+        and a["UNIDADE_SEM_NOME"] is None and a["MAX_CONTADORES"] == 3, (a["UNIDADES_DE_TEMPO"], a["FRASES_CONTADOR"])
+    certos = {"SITES": {}, "TRILHAS": {}, "APPS": {}, "SEM_FEEDBACK": [], "SEM_CONFIRMAR": [], "FORA_DA_JANELA": [],
+              "TRAVA_SEM_CONFIRMAR": 5, "MAX_EMENDADOS": 3, "JANELA_CONTINUACAO": 1.5,
+              "UNIDADES_DE_TEMPO": {"hora": {"falado": ["hora", "horas"], "segundos": 3600, "ate": 2}},
+              "FRASES_CONTADOR": ["me avisa em {}"], "UNIDADE_SEM_NOME": "hora", "MAX_CONTADORES": 2}
+    assert conferir_mod.conferir_ajustes(certos) == [], "avisou de ajuste certo"
+
+
+def acao_desconhecida():
+    I.SEM_FEEDBACK.append("pausar_tudo")
+    with contextlib.redirect_stdout(io.StringIO()) as tela:
+        I.tirar_acoes_desconhecidas(I.Orion(PL).acoes())
+    assert "pausar_tudo" not in I.SEM_FEEDBACK and "pausar_tudo" in tela.getvalue(), "não tirou a ação que não existe"
+
+
+teste("ajustes errados viram aviso e ficam de fora (o Orion não para)", lambda ir: ajustes_errados())
+teste("SEM_FEEDBACK com ação que não existe: aviso e fica de fora", lambda ir: acao_desconhecida())
+conferir("um 'de' solto não vira comando (o cache das playlists ficava na chave 'de')",
+         [] if frases.interpretar(["de"], PL) is None and all(p[0] != "comando" for p in frases.segmentar(["de"], PL))
+         else [f"virou: {frases.interpretar(['de'], PL)}"])
+cenario("'pausar e de' não derruba o Orion", [(1, "orion pausar e de", .95)], ["Não entendi a parte: de."],
+        log_tem=["Player.Pause"])
+conferir("Notion: o modo estudo e o 'abrir o Notion' usam o mesmo endereço (SITE_NOTION)",
+         [] if I.SITES["notion"]["url"] == I.estudo.SITE_NOTION == NOTION else ["endereços diferentes"])
 
 
 
@@ -492,6 +645,309 @@ teste("pomodoro já rodando", lambda ir: (ir.ouviu([("orion", .95), ("pomodoro",
       falou=["O pomodoro já está rodando, Senhor. Faltam vinte e cinco minutos de foco, Senhor."])
 cenario("parar sem pomodoro", [(1, "orion parar pomodoro", .95)], ["Senhor, não tem pomodoro rodando."])
 
+
+# ================================ CONTADOR (Fase 3) ================================
+def falar_orion(ir, frase, conf=.95):
+    ir.ouviu([(frases.normalizar(w), conf) for w in frase.split()])
+
+
+def esperar(condicao, segundos=4):
+    """Espera uma coisa que acontece em outra thread (a da janela do contador)."""
+    fim = time.time() + segundos
+    while time.time() < fim:
+        if condicao():
+            return True
+        time.sleep(0.05)
+    return condicao()
+
+
+def texto_da_janela():
+    caminho = os.path.join(FAKES, "zenity-janela", "texto")
+    if not os.path.exists(caminho):
+        return ""
+    with open(caminho, encoding="utf-8") as f:
+        return f.read().replace("\\n", "\n")
+
+
+def limpar_janela():
+    for nome in ("texto", "clicou"):
+        caminho = os.path.join(FAKES, "zenity-janela", nome)
+        if os.path.exists(caminho):
+            os.remove(caminho)
+
+
+CONTA = {"conta vinte": 1200, "conta vinte aí": 1200, "conta vinte minutos": 1200, "conta trinta segundos": 30,
+         "conta duas horas": 7200, "conta uma hora e meia": 5400, "cronometra quinze": 900,
+         "me avisa em dez minutos": 600, "conta meia hora": 1800, "conta um minuto": 60,
+         "me avisa em vinte e cinco minutos": 1500, "cronometra quarenta e cinco segundos": 45}
+conferir("contador: as frases de exemplo viram o tempo certo (número sozinho = minutos)",
+         [f"{f!r} virou {frases.interpretar(frases.normalizar(f).split(), PL)}" for f, s in CONTA.items()
+          if frases.interpretar(frases.normalizar(f).split(), PL) != ("contador", s)])
+conferir("contador: frases de controle (pausa, continua, cancela, quanto falta, com e sem número)",
+         [f"{f!r} virou {frases.interpretar(frases.normalizar(f).split(), PL)}" for f, i in {
+             "pausa o contador": ("pausar_contador", None), "continua o contador": ("continuar_contador", None),
+             "cancela o contador": ("cancelar_contador", None), "pausa o contador dois": ("pausar_contador", 2),
+             "quanto falta do contador": ("quanto_falta_contador", None),
+             "cancela o contador três": ("cancelar_contador", 3), "pausa o pomodoro": ("pausar_pomodoro", None),
+             "continua o pomodoro": ("continuar_pomodoro", None), "pausar": ("pausar", None),
+             "continuar": ("continuar", None)}.items()
+          if frases.interpretar(frases.normalizar(f).split(), PL) != i])
+
+
+def contador_completo(ir):
+    limpar_janela()
+    falar_orion(ir, "orion conta vinte")
+    assert FALAS[-1] == "Contando vinte minutos, Senhor.", FALAS[-1]
+    assert esperar(lambda: "contador 1 · 20:00" in texto_da_janela()), texto_da_janela()
+    hora("21/12 22:05")
+    falar_orion(ir, "orion quanto falta do contador")
+    assert FALAS[-1] == "Faltam quinze minutos no contador, Senhor.", FALAS[-1]
+    hora("21/12 22:20")
+    ir.relogio_bate()
+    assert FALAS[-1] == "Acabou o tempo, Senhor.", FALAS[-1]
+    assert esperar(lambda: "zenity: fechou" in log()), "a janela não fechou quando acabou"
+    assert ir.contadores.vivos() == 0
+
+
+def janela_do_contador(ir):
+    falar_orion(ir, "orion conta trinta segundos")
+    assert esperar(lambda: "--title=CONTADOR" in log()), log()
+    linha = next(l for l in log().splitlines() if l.startswith("zenity --progress"))
+    assert "--auto-close" in linha and "--width=380" in linha, linha
+    assert "tema=" + os.path.join(os.environ["ORION_DOTFILES"], "atalhos-do-sistema", "tema") in linha, linha
+    assert "cancel=77 esc=77" in linha, linha
+    assert esperar(lambda: "[ >> ]" in texto_da_janela() and "█" in texto_da_janela()), texto_da_janela()
+
+
+def relogio_da_janela_sozinho(ir):
+    limpar_janela()
+    falar_orion(ir, "orion conta vinte")
+    assert esperar(lambda: "20:00" in texto_da_janela())
+    hora("21/12 22:05")  # o Orion não faz nada: só o relógio anda
+    assert esperar(lambda: "contador 1 · 20:00" in texto_da_janela() and
+                   "".join(I.contador.numeros_grandes("15:00")) in texto_da_janela().replace("\n", "")), \
+        "a janela não andou sozinha"
+
+
+def pausar_e_continuar(ir):
+    falar_orion(ir, "orion conta vinte")
+    hora("21/12 22:05")
+    falar_orion(ir, "orion pausa o contador")
+    assert FALAS[-1] == "Pausei o contador, Senhor. Faltam quinze minutos.", FALAS[-1]
+    assert esperar(lambda: "[ || ]" in texto_da_janela() and "PAUSADO" in texto_da_janela()), texto_da_janela()
+    falar_orion(ir, "orion pausa o contador")
+    assert FALAS[-1] == "O contador já está pausado, Senhor.", FALAS[-1]
+    hora("21/12 22:40")
+    ir.relogio_bate()
+    assert "Acabou" not in " ".join(FALAS), "acabou pausado"
+    falar_orion(ir, "orion quanto falta do contador")
+    assert FALAS[-1] == "Faltam quinze minutos no contador, Senhor. Ele está pausado.", FALAS[-1]
+    falar_orion(ir, "orion continua o contador")
+    assert FALAS[-1] == "Continuando o contador, Senhor. Faltam quinze minutos.", FALAS[-1]
+    falar_orion(ir, "orion continua o contador")
+    assert FALAS[-1] == "O contador não está pausado, Senhor.", FALAS[-1]
+    hora("21/12 22:54")
+    ir.relogio_bate()
+    assert "Acabou" not in " ".join(FALAS), "não recalculou o fim depois de continuar"
+    hora("21/12 22:55")
+    ir.relogio_bate()
+    assert FALAS[-1] == "Acabou o tempo, Senhor.", FALAS[-1]
+
+
+def varios_contadores(ir):
+    falar_orion(ir, "orion conta dez")
+    falar_orion(ir, "orion conta vinte")
+    assert FALAS[-1] == "Contando vinte minutos, Senhor. É o contador dois.", FALAS[-1]
+    falar_orion(ir, "orion pausa o contador")
+    assert FALAS[-1] == "Pausei o contador dois, Senhor. Faltam vinte minutos.", FALAS[-1]
+    falar_orion(ir, "orion conta trinta segundos")
+    falar_orion(ir, "orion conta cinco")
+    assert FALAS[-1] == "Senhor, já tem três contadores rodando. Cancela um antes.", FALAS[-1]
+    falar_orion(ir, "orion cancela o contador um")
+    assert FALAS[-1] == "Cancelei o contador um, Senhor.", FALAS[-1]
+    falar_orion(ir, "orion conta cinco")
+    assert FALAS[-1] == "Contando cinco minutos, Senhor. É o contador um.", FALAS[-1]
+    hora("21/12 22:01")
+    ir.relogio_bate()
+    assert FALAS[-1] == "Acabou o tempo do contador três, Senhor.", FALAS[-1]
+    falar_orion(ir, "orion pausa o contador três")
+    assert FALAS[-1] == "Senhor, não tem contador três.", FALAS[-1]
+
+
+def tempos_errados(ir):
+    for ruim in (0, -5, "vinte", None, 2.5, True):
+        ir.contadores.iniciar(ruim)
+        assert FALAS[-1] == "Senhor, não entendi o tempo do contador.", (ruim, FALAS[-1])
+    ir.contadores.iniciar(10 ** 9)
+    assert FALAS[-1] == "Senhor, o contador vai até vinte e quatro horas.", FALAS[-1]
+    assert ir.contadores.vivos() == 0
+
+
+def fechou_a_janela(ir):
+    falar_orion(ir, "orion conta vinte")
+    assert esperar(lambda: "clicou em Cancelar" in log()), log()
+    assert esperar(lambda: ir.contadores.vivos() == 0), "não cancelou quando a janela fechou"
+    ir.relogio_bate()
+    assert FALAS[-1] == "Cancelei o contador, Senhor. A janela foi fechada.", FALAS[-1]
+    hora("21/12 22:30")
+    ir.relogio_bate()
+    assert "Acabou" not in " ".join(FALAS)
+
+
+def dormiu(ir, sono):
+    def anda():
+        ir.relogio.monotonico = lambda: AGORA[0] - SONO[0]
+        falar_orion(ir, "orion conta dez")
+        hora("21/12 22:30")
+        SONO[0] = sono  # o monotônico andou só (30 min - sono)
+        ir.relogio_bate()
+    return anda
+
+
+SONO = [0]
+
+
+def suspensao(ir):
+    SONO[0] = 0
+    dormiu(ir, 1800)()
+    assert FALAS[-1] == "Acabou o tempo, Senhor. Passou enquanto o computador dormia.", FALAS[-1]
+
+
+def atrasou_sem_dormir(ir):
+    SONO[0] = 0
+    dormiu(ir, 0)()  # 20 min atrasado (ex.: ditado), mas sem suspensão
+    assert FALAS[-1] == "Acabou o tempo, Senhor.", FALAS[-1]
+
+
+def sem_zenity(ir):
+    falar_orion(ir, "orion conta vinte")
+    falar_orion(ir, "orion conta dez")
+    avisos = [f for f in FALAS if "zenity" in f]
+    assert avisos == ["Senhor, não achei o zenity, então o contador fica só na voz."], avisos
+    assert FALAS[-1] == "Contando dez minutos, Senhor. É o contador dois.", FALAS[-1]
+    hora("21/12 22:10")
+    ir.relogio_bate()
+    assert FALAS[-1] == "Acabou o tempo do contador dois, Senhor.", FALAS[-1]
+
+
+def acabou_no_ditado(ir):
+    falar_orion(ir, "orion conta dez")
+    hora("21/12 22:11")
+    ir.estado = "ditando"
+    ir.relogio_bate()
+    assert "Acabou" not in " ".join(FALAS), "falou no meio do ditado"
+    ir.estado = "parado"
+    ir.relogio_bate()
+    assert FALAS[-1] == "Acabou o tempo, Senhor.", FALAS[-1]
+
+
+def musica_continua_musica(ir):
+    falar_orion(ir, "orion conta vinte")
+    falar_orion(ir, "orion pausar")
+    assert "Player.Pause" in log() and ir.contadores.lista[0][1].estado == "rodando", "pausou o contador"
+    falar_orion(ir, "orion continuar")
+    assert "Player.Play" in log()
+
+
+def pomodoro_com_janela(ir):
+    limpar_janela()
+    falar_orion(ir, "orion pomodoro")
+    assert esperar(lambda: "--title=POMODORO" in log() and "FOCO 1 de 4" in texto_da_janela()), texto_da_janela()
+    hora("21/12 22:12")
+    falar_orion(ir, "orion pausa o pomodoro")
+    assert FALAS[-1] == "Pomodoro pausado, Senhor. Faltam treze minutos de foco.", FALAS[-1]
+    assert esperar(lambda: "PAUSADO" in texto_da_janela()), texto_da_janela()
+    falar_orion(ir, "orion pausa o pomodoro")
+    assert FALAS[-1] == "O pomodoro já está pausado, Senhor.", FALAS[-1]
+    hora("21/12 23:00")
+    ir.relogio_bate()
+    assert "Fim do foco" not in " ".join(FALAS), "o foco acabou pausado"
+    falar_orion(ir, "orion continua o pomodoro")
+    assert FALAS[-1] == "Continuando o pomodoro, Senhor. Faltam treze minutos de foco.", FALAS[-1]
+    hora("21/12 23:13")
+    ir.relogio_bate()
+    assert FALAS[-1].startswith("Fim do foco, Senhor. Cinco minutos de pausa."), FALAS[-1]
+    assert esperar(lambda: "PAUSA" in texto_da_janela() and "FOCO" not in texto_da_janela()), texto_da_janela()
+
+
+def pomodoro_e_contador(ir):
+    falar_orion(ir, "orion pomodoro")
+    falar_orion(ir, "orion conta dez")
+    hora("21/12 22:05")
+    falar_orion(ir, "orion quanto falta")
+    assert FALAS[-1] == "Faltam vinte minutos de foco, Senhor. Faltam cinco minutos no contador, Senhor.", FALAS[-1]
+
+
+def pomodoro_fechou_a_janela(ir):
+    falar_orion(ir, "orion pomodoro")
+    assert esperar(lambda: ir.pomodoro.fase is None), "não encerrou quando a janela fechou"
+    ir.relogio_bate()
+    assert FALAS[-1] == "Pomodoro encerrado, Senhor. A janela foi fechada. Você completou zero focos.", FALAS[-1]
+
+
+def nenhuma_janela_orfa(ir):
+    falar_orion(ir, "orion conta vinte")
+    falar_orion(ir, "orion pomodoro")
+    assert esperar(lambda: log().count("zenity --progress") == 2)
+    ir.encerrar()
+    assert log().count("zenity: fechou") == 2, log()
+
+
+teste("contador: conta, quanto falta, acaba (bipe, voz e a janela fecha)", contador_completo)
+teste("contador: a janela tem a cara da DESLIGANDO (tema, 380, Esc/Cancelar = 77, números grandes)",
+      janela_do_contador)
+teste("contador: o relógio da janela anda sozinho (sem o laço de voz)", relogio_da_janela_sozinho)
+teste("contador: pausar congela, continuar recalcula, pausar 2x e continuar sem pausa só avisam",
+      pausar_e_continuar)
+teste("contador: vários (limite 3, sem número = o mais recente, diz qual)", varios_contadores)
+teste("contador: tempo inválido, zero e enorme", tempos_errados)
+teste("contador: fechar a janela na mão cancela e o Orion avisa", fechou_a_janela,
+      ambiente={"FAKE_ZENITY": "cancelar"})
+teste("contador: venceu com o computador dormindo", suspensao)
+teste("contador: atrasou sem dormir (não fala da suspensão)", atrasou_sem_dormir)
+teste("contador: sem zenity, tudo na voz com um aviso só", sem_zenity, sem=["zenity"])
+teste("contador: acabou no meio do ditado (fala depois)", acabou_no_ditado)
+teste("contador: 'pausar' e 'continuar' sozinhos continuam sendo a música", musica_continua_musica)
+cenario("contador: unidade desconhecida não vira minutos ('conta vinte semanas')",
+        [(1, "orion conta vinte semanas", .95)], ["Não entendi, Senhor."], nao_falou=["Contando"])
+cenario("contador: emendado ('conta vinte e pausa')", [(1, "orion conta vinte e pausa", .95)],
+        ["Contando vinte minutos, Senhor."], log_tem=["Player.Pause"])
+cenario("contador: controle sem contador nenhum", [(1, "orion pausa o contador", .95)],
+        ["Senhor, não tem contador rodando."])
+teste("pomodoro: janela, pausar e continuar pela voz", pomodoro_com_janela)
+teste("pomodoro e contador juntos: 'quanto falta' fala os dois", pomodoro_e_contador)
+teste("pomodoro: fechar a janela encerra", pomodoro_fechou_a_janela, ambiente={"FAKE_ZENITY": "cancelar"})
+teste("contador e pomodoro: o Orion saindo fecha todas as janelas (nada órfão)", nenhuma_janela_orfa)
+
+
+def botao_da_janela(ir):
+    limpar_janela()
+    falar_orion(ir, "orion conta vinte")
+    t = ir.contadores.lista[0][1]
+    assert esperar(lambda: "clicou no botão extra" in log() and t.estado == "pausado"), log()
+    assert esperar(lambda: "--extra-button=Continuar" in log()), "não reabriu com o botão Continuar"
+    assert "--extra-button=Pausar" in log() and FALAS[-1] == "Contando vinte minutos, Senhor.", FALAS
+    hora("21/12 22:30")
+    ir.relogio_bate()
+    assert "Acabou" not in " ".join(FALAS), "o botão Pausar não pausou"
+    falar_orion(ir, "orion continua o contador")
+    assert FALAS[-1] == "Continuando o contador, Senhor. Faltam vinte minutos.", FALAS[-1]
+    assert esperar(lambda: log().count("--extra-button=Pausar") == 2), "não voltou o botão Pausar"
+
+
+def voz_troca_o_botao(ir):
+    limpar_janela()
+    falar_orion(ir, "orion pomodoro")
+    assert esperar(lambda: "--title=POMODORO" in log() and "--extra-button=Pausar" in log()), log()
+    falar_orion(ir, "orion pausa o pomodoro")
+    assert esperar(lambda: "--extra-button=Continuar" in log()), "pausou pela voz e o botão não mudou"
+    assert esperar(lambda: log().count("zenity: fechou") >= 1), "a janela velha ficou aberta"
+
+
+teste("janela: o botão Pausar pausa (calado) e a janela volta com Continuar", botao_da_janela,
+      ambiente={"FAKE_ZENITY": "botao"})
+teste("janela: pausar pela voz troca o botão pra Continuar", voz_troca_o_botao)
+
 PROJ = os.path.join(os.environ["HOME"], "Documents", "projetos", "OrganizeMe")
 
 
@@ -506,10 +962,24 @@ def criar_projeto(package=None):
             json.dump(package, f)
 
 
+def com_porta(ocupada, nome, *args, **kw):
+    """Cenário com a porta do servidor livre ou ocupada de mentira: o resultado não depende do que está rodando
+    no seu PC (o Live Server do VS Code, por exemplo, também usa a 5500)."""
+    real = I.estudo.porta_ocupada
+    I.estudo.porta_ocupada = lambda porta: ocupada
+    try:
+        cenario(nome, *args, **kw)
+    finally:
+        I.estudo.porta_ocupada = real
+
+
 for f in ("abrir organize me", "abrir o projeto organize me"):
-    cenario(f, [(1, "orion " + f, .95)], ["Abrindo o Organize Me, Senhor."], antes=criar_projeto,
-            log_tem=[f"code {PROJ}", f"python3 -m http.server 5500 --bind 127.0.0.1 --directory {PROJ}",
-                     "xdg-open http://127.0.0.1:5500/"])
+    com_porta(False, f, [(1, "orion " + f, .95)], ["Abrindo o Organize Me, Senhor."], antes=criar_projeto,
+              log_tem=[f"code {PROJ}", f"python3 -m http.server 5500 --bind 127.0.0.1 --directory {PROJ}",
+                       "xdg-open http://127.0.0.1:5500/"])
+com_porta(True, "projeto com a porta 5500 já ocupada: não sobe outro servidor, só abre o navegador",
+          [(1, "orion abrir organize me", .95)], ["Abrindo o Organize Me, Senhor."], antes=criar_projeto,
+          log_tem=[f"code {PROJ}", "xdg-open http://127.0.0.1:5500/"], log_nao_tem=["http.server"])
 cenario("projeto com npm: roda npm run dev num terminal", [(1, "orion abrir organize me", .95)],
         ["Abrindo o Organize Me, Senhor."], antes=lambda: criar_projeto({"scripts": {"dev": "vite"}}),
         log_tem=["cosmic-term -e bash -c npm run dev; exec bash (em OrganizeMe)"], log_nao_tem=["http.server"])
@@ -717,7 +1187,7 @@ cenario("o nome antigo não ativa mais ('íris pausar')", [(1, "íris pausar", .
 cenario("confiança baixa: ignora", [(1, "orion pausar", .5)], nao_falou=["Senhor"], log_nao_tem=["Pause"])
 cenario("frase fora da lista", [(1, "orion abrir facebook", .95)], ["Não entendi, Senhor."], log_nao_tem=["xdg-open"])
 cenario("'Orion' sozinho e depois o comando", [(1, "orion", .95), (3, "pausar", 1)],
-        ["Pode falar, Senhor.", "Música pausada, Senhor."])
+        ["Pode falar, Senhor.", CALADO + "Música pausada, Senhor."])
 cenario("'Orion' sozinho e silêncio", [(1, "orion", .95), (2, None, 0), (8, None, 0)],
         ["Pode falar, Senhor.", "Não ouvi o comando, Senhor."])
 
@@ -746,10 +1216,10 @@ def pausa_longa(ir):
 
 
 teste("'Orion' e o comando logo depois: não interrompe nem perde o comando", continuou_falando,
-      falou=["Música pausada, Senhor."], nao_falou=["Pode falar"], log_tem=["Player.Pause"])
+      falou=[CALADO + "Música pausada, Senhor."], nao_falou=["Pode falar"], log_tem=["Player.Pause"])
 teste("'Orion' e silêncio: pede o comando depois de 0,8 s", pausa_longa, falou=["Pode falar, Senhor."])
 teste("'Orion' fraco + comando bem ouvido: executa", lambda ir: ir.ouviu([("orion", .5), ("pausar", .95)]),
-      falou=["Música pausada, Senhor."], log_tem=["Player.Pause"])
+      falou=[CALADO + "Música pausada, Senhor."], log_tem=["Player.Pause"])
 teste("'Orion' fraco + comando de várias palavras: executa",
       lambda ir: ir.ouviu([("orion", .45), ("que", .9), ("horas", 1), ("sao", .85)]), falou=["Senhor"])
 teste("'Orion' fraco + comando duvidoso: ignora", lambda ir: ir.ouviu([("orion", .5), ("pausar", .6)]),
@@ -768,7 +1238,7 @@ def fraco_e_pausa(ir, depois, frase, conf=1.0):
 
 
 teste("'Orion' fraco [pausa] comando claro: executa", lambda ir: fraco_e_pausa(ir, 1.5, "pausar"),
-      falou=["Música pausada, Senhor."], log_tem=["Player.Pause"])
+      falou=[CALADO + "Música pausada, Senhor."], log_tem=["Player.Pause"])
 teste("'Orion' fraco [pausa] comando duvidoso: ignora", lambda ir: fraco_e_pausa(ir, 1.5, "pausar", .6),
       nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
 teste("'Orion' fraco [pausa longa] comando: ignora", lambda ir: fraco_e_pausa(ir, 4.0, "pausar"),
@@ -776,45 +1246,71 @@ teste("'Orion' fraco [pausa longa] comando: ignora", lambda ir: fraco_e_pausa(ir
 teste("'Orion' fraco: só vale pra fala seguinte",
       lambda ir: (fraco_e_pausa(ir, 1.0, "valeu", .3), setattr(ir, "t", 2.5), ir.ouviu([("pausar", 1)])),
       nao_falou=["Senhor"], log_nao_tem=["Player.Pause"])
-teste("'Orion' fraco [pausa] desligar: ainda pede confirmação",
-      lambda ir: fraco_e_pausa(ir, 1.5, "desligar o computador"), falou=["Confirma, Senhor?"],
+teste("'Orion' fraco [pausa] desligar: não desliga (sem 'sim', precisa do 'Orion' bem ouvido)",
+      lambda ir: fraco_e_pausa(ir, 1.5, "desligar o computador"), falou=["Não tenho certeza, Senhor. Repete?"],
       log_nao_tem=["desligar-hacker", "systemctl"])
 teste("'Orion' fraco + frase que não é comando: ignora", lambda ir: ir.ouviu([("orion", .5), ("vamos", 1)]),
       nao_falou=["Senhor"])
 
-# =============================== DESLIGAR ===============================
-cenario("desligar -> não", [(1, "orion desligar o computador", .95), (3, "não", 1)],
-        ["Confirma, Senhor?", "Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
-cenario("desligar -> silêncio 10 s", [(1, "orion desligar o computador", .95), (12, None, 0)],
-        ["Sem resposta, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
-cenario("desligar -> outra frase cancela", [(1, "orion desligar o computador", .95), (3, "pausar", 1)],
-        ["Cancelado, Senhor."], log_nao_tem=["desligar-hacker", "Pause"])
-cenario("desligar -> sim (dry-run): barra com DRY_RUN=1", [(1, "orion desligar o computador", .95), (3, "sim", 1)],
-        ["Simulação concluída, Senhor."], dry=True, log_tem=["desligar-hacker --barra DRY_RUN=1"], log_nao_tem=["systemctl"])
-cenario("desligar -> 'pode' também confirma", [(1, "orion desligar o computador", .95), (3, "pode", 1)],
-        ["Simulação concluída, Senhor."], dry=True, log_tem=["desligar-hacker --barra DRY_RUN=1"])
-cenario("desligar -> sim -> Cancelar na barra", [(1, "orion desligar o computador", .95), (3, "sim", 1)],
+# ====================== DESLIGAR, REINICIAR, SUSPENDER, FECHA TUDO (sem "sim") ======================
+NAO_DESLIGOU = ["desligar-hacker", "systemctl"]
+cenario("desligar (normal): vai direto pra barra, sem falar nada antes", [(1, "orion desligar o computador", .95)],
+        [], nao_falou=["Senhor"], log_tem=["desligar-hacker --barra DRY_RUN=0"])
+cenario("desligar (dry-run): barra com DRY_RUN=1 e só fala depois", [(1, "orion desligar o computador", .95)],
+        ["Simulação concluída, Senhor. O computador continua ligado."], dry=True, nao_falou=["Vou mostrar"],
+        log_tem=["desligar-hacker --barra DRY_RUN=1"], log_nao_tem=["FAKE systemctl"])
+cenario("desligar -> Cancelar na barra", [(1, "orion desligar o computador", .95)],
         ["Cancelado, Senhor. O computador continua ligado."], ambiente={"FAKE_BARRA": "77"},
-        saida=["barra cancelada"], log_nao_tem=["systemctl"])
-cenario("desligar -> sim (normal): abre a barra de verdade (falsa)", [(1, "orion desligar o computador", .95), (3, "sim", 1)],
-        ["Desligando o computador, Senhor."], log_tem=["desligar-hacker --barra DRY_RUN=0"])
+        saida=["barra cancelada"], log_nao_tem=["FAKE systemctl"])
+cenario("desligar o pê cê (dry-run)", [(1, "orion desligar o pê cê", .95)], ["Simulação concluída, Senhor."], dry=True,
+        log_tem=["desligar-hacker --barra DRY_RUN=1"])
 
-cenario("desligar o pê cê -> sim (dry-run)", [(1, "orion desligar o pê cê", .95), (3, "sim", 1)],
-        ["Simulação concluída, Senhor."], dry=True, log_tem=["desligar-hacker --barra DRY_RUN=1"])
 
-# =============================== REINICIAR ===============================
+def palavra_fraca(ir, frase, fraca, conf=.6, orion=.95):
+    ir.t = 1
+    ir.ouviu([("orion", orion)] + [(w, conf if w == fraca else .95) for w in frase.split()])
+
+
+for f in ("desligar o computador", "reiniciar", "suspender", "fecha tudo"):
+    teste(f"{f} com o 'Orion' fraco (e o comando bem ouvido): não tem certeza",
+          lambda ir, f=f: palavra_fraca(ir, f, None, orion=.5), falou=["Não tenho certeza, Senhor. Repete?"],
+          log_nao_tem=NAO_DESLIGOU + ["pkill", "Pause"])
+
+
+teste("desligar com uma palavra do comando mal ouvida: não tem certeza",
+      lambda ir: palavra_fraca(ir, "desligar o computador", "desligar"), falou=["Não tenho certeza, Senhor. Repete?"],
+      log_nao_tem=NAO_DESLIGOU)
+teste("'Orion' sozinho [pausa] desligar: o 'Orion' foi bem ouvido, vale",
+      lambda ir: (ir.ouviu([("orion", .95)]), setattr(ir, "t", 1.5),
+                  ir.ouviu([(w, .95) for w in "desligar o computador".split()])),
+      dry=True, log_tem=["desligar-hacker --barra DRY_RUN=1"])
+
+
+def trava(ir):
+    for t in (1, 4, 8):  # pedir de novo logo depois: ignorado
+        ir.t = t
+        ir.ouviu([(w, .95) for w in "orion desligar o computador".split()])
+    assert log().count("desligar-hacker") == 1, f"a barra abriu {log().count('desligar-hacker')} vezes"
+    ir.t = 1 + I.TRAVA_SEM_CONFIRMAR + 0.5  # passou a trava: vale de novo
+    ir.ouviu([(w, .95) for w in "orion desligar o computador".split()])
+    assert log().count("desligar-hacker") == 2, "depois da trava, não abriu a barra de novo"
+
+
+teste("desligar: repetir logo depois é ignorado (TRAVA_SEM_CONFIRMAR)", trava, dry=True, saida=["ignorado"])
+teste("reiniciar logo depois de desligar: a trava é só da mesma ação",
+      lambda ir: [ir.ouviu([(w, .95) for w in f"orion {f}".split()]) for f in ("desligar o computador", "reiniciar")],
+      dry=True,
+      log_tem=["desligar-hacker --barra DRY_RUN=1", "desligar-hacker --barra systemctl reboot DRY_RUN=1"])
+
 for f in ("reiniciar", "reiniciar o computador"):
-    cenario(f"{f} -> sim (dry-run): barra com systemctl reboot", [(1, "orion " + f, .95), (3, "sim", 1)],
-            ["Reiniciar o computador. Confirma, Senhor?", "Simulação, Senhor. Vou mostrar a tela de reiniciar",
-             "Simulação concluída, Senhor."], dry=True,
+    cenario(f"{f} (dry-run): barra com systemctl reboot", [(1, "orion " + f, .95)],
+            ["Simulação concluída, Senhor."], dry=True, nao_falou=["Confirma", "Vou mostrar"],
             log_tem=["desligar-hacker --barra systemctl reboot DRY_RUN=1"], log_nao_tem=["FAKE systemctl"])
-cenario("reiniciar -> não", [(1, "orion reiniciar", .95), (3, "não", 1)],
-        ["Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
-cenario("reiniciar -> sim -> Cancelar na barra", [(1, "orion reiniciar", .95), (3, "sim", 1)],
+cenario("reiniciar -> Cancelar na barra", [(1, "orion reiniciar", .95)],
         ["Cancelado, Senhor. O computador continua ligado."], ambiente={"FAKE_BARRA": "77"}, log_nao_tem=["FAKE systemctl"])
-cenario("reiniciar -> sim (normal): barra de verdade (falsa)", [(1, "orion reiniciar", .95), (3, "sim", 1)],
-        ["Reiniciando o computador, Senhor."], log_tem=["desligar-hacker --barra systemctl reboot DRY_RUN=0"])
-cenario("reiniciar sem o dotfiles (dry-run): só simula", [(1, "orion reiniciar", .95), (3, "sim", 1)],
+cenario("reiniciar (normal): direto pra barra, sem falar antes", [(1, "orion reiniciar", .95)], [],
+        nao_falou=["Senhor"], log_tem=["desligar-hacker --barra systemctl reboot DRY_RUN=0"])
+cenario("reiniciar sem o dotfiles (dry-run): só simula", [(1, "orion reiniciar", .95)],
         ["Simulação, Senhor. Eu reiniciaria agora, sem a barra."], dry=True,
         log_nao_tem=["systemctl"], antes=lambda: setattr(I.sistema, "DOTFILES", "/nao/existe"),
         depois=lambda ir: setattr(I.sistema, "DOTFILES", DOTFILES_TESTE))
@@ -826,13 +1322,24 @@ cenario("bloquear (dry-run): não bloqueia", [(1, "orion bloquear", .95)], ["Sim
         dry=True, log_nao_tem=["loginctl"])
 cenario("bloquear que falhou", [(1, "orion bloquear", .95)], ["Senhor, não consegui bloquear a tela."],
         ambiente={"FAKE_LOGINCTL": "1"}, log_tem=["lock-sessions"])
-cenario("suspender -> sim: pausa e suspende", [(1, "orion suspender", .95), (3, "sim", 1)],
-        ["Suspender o computador. Confirma, Senhor?", "Suspendendo, Senhor. Até já."],
-        log_tem=["Player.Pause", "FAKE systemctl suspend"])
-cenario("suspender -> não", [(1, "orion suspender o computador", .95), (3, "não", 1)],
-        ["Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["systemctl", "Pause"])
-cenario("suspender (dry-run)", [(1, "orion suspender", .95), (3, "pode", 1)], ["Simulação, Senhor. Eu suspenderia agora."],
+cenario("suspender: pausa e suspende na hora, sem perguntar nem falar", [(1, "orion suspender", .95)], [],
+        nao_falou=["Senhor"], log_tem=["Player.Pause", "FAKE systemctl suspend"])
+cenario("suspender que falhou: o erro fala", [(1, "orion suspender o computador", .95)],
+        ["Senhor, não consegui suspender."], ambiente={"FAKE_SYSTEMCTL": "1"}, log_tem=["FAKE systemctl suspend"])
+cenario("suspender (dry-run)", [(1, "orion suspender", .95)], ["Simulação, Senhor. Eu suspenderia agora."],
         dry=True, log_nao_tem=["systemctl"])
+conferir("sem 'sim': só desligar, reiniciar, suspender, fecha tudo e já volto (modo jogo, faxina e atualizar perguntam)",
+         [] if sorted(I.SEM_CONFIRMAR) == ["desligar", "fechar_tudo", "reiniciar", "sair", "suspender"]
+         and all(a in I.CONFIRMAR and a not in I.SEM_CONFIRMAR for a in ("modo_jogo", "faxina", "atualizar"))
+         else [f"SEM_CONFIRMAR = {I.SEM_CONFIRMAR}"])
+
+# ====================== O "SIM" (modo jogo, faxina e atualizar continuam perguntando) ======================
+cenario("confirmação -> silêncio 10 s: cancela sozinho", [(1, "orion modo jogo", .95), (12, None, 0)],
+        ["Sem resposta, Senhor. Nada foi fechado."], log_nao_tem=["pkill", "minecraft"])
+cenario("confirmação -> outra frase cancela", [(1, "orion modo jogo", .95), (3, "pausar", 1)],
+        ["Cancelado, Senhor. Nada foi fechado."], log_nao_tem=["pkill", "Pause"])
+cenario("confirmação -> 'pode' também confirma", [(1, "orion modo jogo", .95), (3, "pode", 1)],
+        ["Modo jogo, Senhor."], log_tem=["pkill -TERM -o -x code"])
 
 # ================================ FAXINA ================================
 def esperar_faxina(ir):
@@ -877,11 +1384,14 @@ for f in ("modo noite", "modo noturno"):
                    log_tem=["ddcutil setvcp 10 30"])
 cenario("modo noite (dry-run): não mexe no monitor", [(1, "orion modo noite", .95)], ["Modo noite, Senhor."], dry=True,
         saida=["[dry-run] aqui eu rodaria: ddcutil setvcp 10 30"], log_nao_tem=["ddcutil"])
+cenario("o terminal (e o orion.log) mostra o que ele ouviu antes da ação, com a confiança",
+        [(1, "orion modo noite", .93)], ["Modo noite, Senhor."], dry=True,
+        saida=["👂 ouvi: modo(0.93) noite(0.93)", "🎯 comando: modo_noite"])
 cenario("modo dia", [(1, "orion modo dia", .95)], ["Modo dia, Senhor. Brilho do monitor em 80 por cento."],
         log_tem=["ddcutil setvcp 10 80"], log_nao_tem=["set-sink-volume"])
-cenario("brilho cinquenta", [(1, "orion brilho cinquenta", .95)], ["Brilho em 50 por cento, Senhor."],
+cenario("brilho cinquenta", [(1, "orion brilho cinquenta", .95)], [CALADO + "Brilho em 50 por cento, Senhor."],
         log_tem=["ddcutil setvcp 10 50"])
-cenario("mais brilho (70 -> 90)", [(1, "orion mais brilho", .95)], ["Brilho em 90 por cento, Senhor."],
+cenario("mais brilho (70 -> 90)", [(1, "orion mais brilho", .95)], [CALADO + "Brilho em 90 por cento, Senhor."],
         antes=lambda: arquivo("brilho", "70"), log_tem=["ddcutil getvcp 10", "ddcutil setvcp 10 90"])
 cenario("monitor sem DDC", [(1, "orion modo noite", .95)], ["Senhor, o monitor não aceitou mudar o brilho."],
         ambiente={"FAKE_DDC": "1"})
@@ -938,6 +1448,548 @@ cenario("tô saindo com a música pausada: não solta depois", [(1, "orion tô s
 cenario("tô saindo (dry-run): não tranca", [(1, "orion tô saindo", .95)], ["Até mais, Senhor."], dry=True,
         saida=["loginctl lock-session  (NÃO executado)"], log_nao_tem=["loginctl"])
 cenario("voltei sem ter saído", [(1, "orion voltei", .95)], ["Bem-vindo, Senhor."])
+
+
+# ======================== JÁ VOLTO: TRANCA E SUSPENDE (Fase 4) ========================
+def fala_no_log(funcao):
+    """Roda a função com a fala falsa anotando também no log (pra ver a ORDEM: fala, tranca, suspende)."""
+    def rodar(ir):
+        velho = voz._dizer
+
+        def dizer(texto):
+            dizer_falso(texto)
+            with open(os.path.join(FAKES, "log"), "a", encoding="utf-8") as f:
+                f.write(f"FALA {texto}\n")
+        voz._dizer = dizer
+        try:
+            funcao(ir)
+        finally:
+            voz._dizer = velho
+    return rodar
+
+
+def em_ordem(*trechos):
+    registro = log()
+    posicoes = [registro.find(t) for t in trechos]
+    assert all(p >= 0 for p in posicoes), f"faltou no log: {[t for t, p in zip(trechos, posicoes) if p < 0]}"
+    assert posicoes == sorted(posicoes), f"fora de ordem: {trechos} em {registro!r}"
+
+
+def ja_volto(ir):
+    falar_orion(ir, "orion já volto")
+    em_ordem("Player.Pause", "FALA Até mais, Senhor. Vou trancar a tela e suspender.", "FAKE loginctl lock-session",
+             "FAKE systemctl suspend")
+
+
+def com_despertador(ir):
+    falar_orion(ir, "orion me acorda às seis")
+    falar_orion(ir, "orion já volto")
+    assert "sem suspender: o despertador está marcado, e com o computador dormindo ele não toca" in FALAS[-1], FALAS
+    _com("FAKE loginctl lock-session")
+    _sem("systemctl suspend")
+
+
+def com_impedimento(nome):
+    def rodar(ir):
+        velho = getattr(I.pc, nome)
+        setattr(I.pc, nome, lambda: True)
+        try:
+            falar_orion(ir, "orion já volto")
+        finally:
+            setattr(I.pc, nome, velho)
+        _com("FAKE loginctl lock-session")
+        _sem("systemctl suspend")
+    return rodar
+
+
+def so_tranca(ir):
+    I.rotina.SAIR_SUSPENDE = False
+    try:
+        falar_orion(ir, "orion já volto")
+    finally:
+        I.rotina.SAIR_SUSPENDE = True
+    assert FALAS[-1].startswith("Até mais, Senhor. Vou trancar a tela, e o monitor apaga"), FALAS[-1]
+    _com("FAKE loginctl lock-session")
+    _sem("systemctl suspend")
+
+
+def voltou_de_dormir(ir):
+    SONO[0] = 0
+    ir.relogio.monotonico = lambda: AGORA[0] - SONO[0]
+    falar_orion(ir, "orion já volto")
+    hora("21/12 23:30")
+    SONO[0] = 5400 - 60  # dormiu quase tudo: o monotônico andou só 1 minuto
+    falar_orion(ir, "orion voltei")
+    assert "Você ficou fora uma hora e trinta minutos." in " ".join(FALAS), FALAS
+    _com("Player.Play")
+
+
+teste("já volto: pausa, fala, TRANCA e só depois suspende (nessa ordem)", fala_no_log(ja_volto))
+teste("já volto com despertador marcado: só tranca e diz por quê", com_despertador)
+teste("já volto gravando a tela: só tranca", com_impedimento("gravando"), falou=["sem suspender: a tela está sendo gravada"])
+teste("já volto atualizando o sistema: só tranca", com_impedimento("atualizando"),
+      falou=["sem suspender: o sistema está atualizando"])
+teste("já volto com SAIR_SUSPENDE = False: só tranca", so_tranca)
+cenario("já volto com a tela sem trancar: NÃO suspende", [(1, "orion já volto", .95)],
+        ["Senhor, não consegui bloquear a tela.", "Senhor, não consegui trancar a tela, então não suspendi."],
+        ambiente={"FAKE_LOGINCTL": "1"}, log_tem=["FAKE loginctl lock-session"], log_nao_tem=["systemctl suspend"])
+cenario("já volto (dry-run): nada de verdade", [(1, "orion já volto", .95)],
+        ["Simulação, Senhor. Eu bloquearia a tela agora.", "Simulação, Senhor. Eu suspenderia agora."], dry=True,
+        log_nao_tem=["loginctl", "systemctl"])
+teste("voltei depois de dormir: o tempo fora conta o tempo suspenso", voltou_de_dormir)
+for f in ("volto já", "volto logo", "vou ali e já volto", "vou ali já volto"):
+    cenario(f"já volto: '{f}'", [(1, "orion " + f, .95)], ["Até mais, Senhor. Vou trancar a tela e suspender."],
+            log_tem=["FAKE systemctl suspend"])
+teste("já volto com o 'Orion' fraco: não tem certeza (não suspende)",
+      lambda ir: palavra_fraca(ir, "ja volto", None, orion=.5), falou=["Não tenho certeza, Senhor. Repete?"],
+      log_nao_tem=["loginctl", "systemctl"])
+teste("já volto com palavra mal ouvida: não tem certeza", lambda ir: palavra_fraca(ir, "ja volto", "volto"),
+      falou=["Não tenho certeza, Senhor. Repete?"], log_nao_tem=["loginctl", "systemctl"])
+cenario("já volto na janela de continuação (sem 'Orion'): não vale",
+        [(1, "orion abre o youtube", .95), (2, "já volto", .95)], ["Abrindo o YouTube, Senhor."],
+        log_nao_tem=["loginctl", "systemctl"])
+teste("emendado: 'abre o youtube e já volto' (o já volto por último)",
+      lambda ir: (falar_orion(ir, "orion abre o youtube e já volto"),
+                  esperar(lambda: "xdg-open https://www.youtube.com/" in log()),
+                  em_ordem("Player.Pause", "FAKE loginctl lock-session", "FAKE systemctl suspend"),
+                  _com("xdg-open https://www.youtube.com/")))
+
+# ======================== FECHAR O QUE ELE ABRE (Fase 5) ========================
+cenario("fecha o Spotify: SIGTERM no processo exato (pkill -x)", [(1, "orion fecha o suporte", .95)],
+        ["Fechei o Spotify, Senhor."], log_tem=["FAKE pkill -TERM -o -x spotify"])
+cenario("pode fechar o VS Code", [(1, "orion pode fechar o vê esse code", .95)], ["Fechei o VS Code, Senhor."],
+        log_tem=["FAKE pkill -TERM -o -x code"])
+cenario("fecha as configurações", [(1, "orion fecha as configurações", .95)], ["Fechei as configurações, Senhor."],
+        log_tem=["FAKE pkill -TERM -o -x cosmic-settings"])
+cenario("fecha o Spotify que não estava aberto", [(1, "orion fechar o suporte", .95)],
+        ["O Spotify não estava aberto, Senhor."], ambiente={"FAKE_PKILL": "1"})
+cenario("fecha os arquivos que não estavam abertos", [(1, "orion fecha os arquivos", .95)],
+        ["Os arquivos não estavam abertos, Senhor."], ambiente={"FAKE_PKILL": "1"})
+cenario("fecha o terminal: protegido, não fecha", [(1, "orion fecha o terminal", .95)],
+        ["Senhor, o terminal eu não fecho: está na lista de protegidos."], log_nao_tem=["pkill"])
+cenario("fecha o Minecraft: sem processo no APPS, não fecha", [(1, "orion fecha o maine craft", .95)],
+        ["Senhor, o Minecraft eu ainda não sei fechar."], log_nao_tem=["pkill"])
+cenario("fecha o Spotify (dry-run)", [(1, "orion fecha o suporte", .95)], ["Simulação, Senhor. Eu fecharia o Spotify."],
+        dry=True, log_nao_tem=["pkill"], saida=["pkill -TERM -o -x spotify  (NÃO executado)"])
+class ChromeFalso:
+    """No lugar do Chrome + extensão: roda a ponte de verdade (extensao-chrome/ponte.py) e responde a cada pedido
+    com quantas abas 'fechou' (o que a extensão contaria nas abas abertas)."""
+
+    def __init__(self, abertas):
+        import subprocess as sp
+        import threading as th
+        self.abertas, self.pedidos = list(abertas), []
+        self.proc = sp.Popen([sys.executable, os.path.join(os.path.dirname(AQUI), "extensao-chrome", "ponte.py")],
+                             stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL)
+        th.Thread(target=self._responder, daemon=True).start()
+        esperar(lambda: os.path.exists(I.abas.SOCKET))
+
+    def _responder(self):
+        while (msg := I.abas.ler_mensagem(self.proc.stdout)) is not None:
+            self.pedidos.append(msg)
+            alvos = msg["fechar"]
+            fechar = [u for u in self.abertas if I.abas.alvo(u) in alvos or any(
+                I.abas.alvo(u)["host"] == a["host"] and (a["caminho"] == "/" or I.abas.alvo(u)["caminho"].startswith(
+                    a["caminho"].rstrip("/") + "/") or I.abas.alvo(u)["caminho"] == a["caminho"]) for a in alvos)]
+            self.abertas = [u for u in self.abertas if u not in fechar]
+            I.abas.escrever_mensagem(self.proc.stdin, {"pedido": msg["pedido"], "fechadas": len(fechar)})
+
+    def fechar(self):
+        self.proc.stdin.close()
+        self.proc.wait(timeout=5)
+
+
+def com_chrome(abertas, funcao):
+    def rodar(ir):
+        chrome = ChromeFalso(abertas)
+        try:
+            funcao(ir, chrome)
+        finally:
+            chrome.fechar()
+    return rodar
+
+
+def fecha_youtube(ir, chrome):
+    falar_orion(ir, "orion fecha o youtube")
+    assert FALAS[-1] == "Fechei duas abas do YouTube, Senhor.", FALAS[-1]
+    assert chrome.pedidos[0]["fechar"] == [{"host": "youtube.com", "caminho": "/"}], chrome.pedidos
+    assert chrome.abertas == ["https://github.com/briandevbr/Orion", "https://music.youtube.com/"], chrome.abertas
+    falar_orion(ir, "orion fecha a guia do youtube")
+    assert FALAS[-1] == "Não tinha aba do YouTube aberta, Senhor.", FALAS[-1]
+
+
+def fecha_so_o_perfil(ir, chrome):
+    falar_orion(ir, "orion fecha o quite rabi")
+    assert chrome.pedidos[0]["fechar"] == [{"host": "github.com", "caminho": "/briandevbr"}], chrome.pedidos
+    assert FALAS[-1] == "Fechei a aba do seu GitHub, Senhor.", FALAS[-1]
+
+
+ABERTAS = ["https://www.youtube.com/watch?v=x", "https://youtube.com/", "https://github.com/briandevbr/Orion",
+           "https://music.youtube.com/"]
+teste("fecha o YouTube: só as abas do host do SITES (a ponte de verdade, o Chrome falso)",
+      com_chrome(ABERTAS, fecha_youtube))
+teste("fecha o GitHub: só o caminho do SITES (o seu perfil), nunca o GitHub inteiro",
+      com_chrome(["https://github.com/briandevbr/Orion", "https://github.com/outra-pessoa"], fecha_so_o_perfil))
+cenario("fecha o YouTube sem o Chrome (ou sem a extensão)", [(1, "orion fecha a guia do youtube", .95)],
+        ["Senhor, não consegui falar com o Chrome. Ele está aberto, com a extensão do Orion?"],
+        log_nao_tem=["pkill", "xdg-open"])
+cenario("fecha o YouTube (dry-run)", [(1, "orion fecha o youtube", .95)],
+        ["Simulação, Senhor. Eu fecharia as abas do YouTube."], dry=True, saida=["(NÃO executado)"])
+conferir("abas: o pedido só leva host e caminho válidos (nada de texto solto)",
+         [] if I.abas.alvos_validos([{"host": "youtube.com", "caminho": "/"}, {"host": "a b", "caminho": "/"},
+                                     {"host": "x.com", "caminho": "/; rm"}, {"host": "x.com", "caminho": "sem-barra"},
+                                     "youtube", {"host": "X.COM", "caminho": "/"}])
+         == [{"host": "youtube.com", "caminho": "/"}] else ["passou alvo inválido"])
+conferir("abas: endereço do SITES vira host + caminho ('www.' some)",
+         [] if (I.abas.alvo("https://www.youtube.com/"), I.abas.alvo(I.estudo.SITE_NOTION)["host"])
+         == ({"host": "youtube.com", "caminho": "/"}, "app.notion.com") else ["alvo errado"])
+
+
+def ponte_com_lixo(ir):
+    chrome = ChromeFalso([])
+    try:
+        import socket as so
+        with so.socket(so.AF_UNIX, so.SOCK_STREAM) as s:
+            s.settimeout(3)
+            s.connect(I.abas.SOCKET)
+            s.sendall(b'{"fechar": [{"host": "a b; rm -rf ~", "caminho": "/"}], "rodar": "ls"}\n')
+            resposta = s.recv(4096)
+        assert resposta == b'{"fechadas": 0}\n' and chrome.pedidos == [], (resposta, chrome.pedidos)
+        assert oct(os.stat(I.abas.SOCKET).st_mode & 0o777) == "0o600", "o socket não está só pra você"
+    finally:
+        chrome.fechar()
+    assert esperar(lambda: not os.path.exists(I.abas.SOCKET)), "o socket ficou pra trás quando o Chrome fechou"
+
+
+teste("ponte: pedido com lixo não chega no Chrome; socket só seu (600) e some quando o Chrome fecha", ponte_com_lixo)
+
+
+def combina_js():
+    """A regra da extensão (extensao-chrome/extensao/combina.js), rodada no Node (se tiver)."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        print("     (sem o Node no PATH: a regra da extensão não foi testada aqui)")
+        return []
+    combina = os.path.join(os.path.dirname(AQUI), "extensao-chrome", "extensao", "combina.js")
+    abas = [{"id": 1, "url": "https://www.youtube.com/watch?v=x"}, {"id": 2, "url": "https://youtube.com/"},
+            {"id": 3, "url": "https://music.youtube.com/"}, {"id": 4, "url": "https://github.com/briandevbr/Orion"},
+            {"id": 5, "url": "https://github.com/briandevbrx"}, {"id": 6, "url": "https://example.org/youtube.com/"},
+            {"id": 7, "url": "chrome://settings"}, {"id": 8, "url": "javascript:alert(1)"},
+            {"id": 9, "pendingUrl": "https://www.youtube.com/"}, {"id": 10, "url": "https://github.com/briandevbr"},
+            {"id": 11, "url": "ftp://youtube.com/"}]  # mesmo host, mas não é http/https: fica
+    casos = [([{"host": "youtube.com", "caminho": "/"}], [1, 2, 9]),
+             ([{"host": "github.com", "caminho": "/briandevbr"}], [4, 10]),
+             ([{"host": "a b", "caminho": "/"}, {"host": "youtube.com", "caminho": "x"}, "youtube"], []),
+             ("youtube.com", [])]
+    # Entra como "data:" (sempre módulo): pelo caminho, o Node antes do 22 lia o .js como CommonJS e não achava o export.
+    with open(combina, "rb") as f:
+        modulo = "data:text/javascript;base64," + base64.b64encode(f.read()).decode()
+    codigo = (f"import {{ abasPraFechar }} from {json.dumps(modulo)};"
+              f"const abas = {json.dumps(abas)}; const casos = {json.dumps(casos)};"
+              "console.log(JSON.stringify(casos.map(([alvos]) => abasPraFechar(abas, alvos))));")
+    try:
+        r = subprocess.run([node, "--input-type=module", "-e", codigo], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError) as e:
+        return [f"o node não rodou: {e}"]
+    if r.returncode != 0:
+        erro = [linha for linha in r.stderr.splitlines() if "Error" in linha]
+        return [f"erro no node: {(erro[0] if erro else r.stderr.strip())[:300]}"]
+    obtido = json.loads(r.stdout)
+    return [f"alvos {c[0]!r}: fechou {o}, devia {c[1]}" for c, o in zip(casos, obtido) if o != c[1]]
+
+
+conferir("extensão: fecha só host igual (sem 'www.') e caminho do SITES; nunca chrome:// nem alvo inválido",
+         combina_js())
+
+
+# ============================ FASE 6: mais rápido, sem piorar ============================
+class KokoroFalsa:
+    """No lugar da Kokoro: 'gera' 0,1 s de áudio por frase e conta quantas gerou. falhar = frase que dá erro."""
+
+    def __init__(self, falhar=None):
+        self.geradas, self.falhar = [], falhar
+
+    def create(self, texto, voice, speed, lang):
+        import numpy as np
+        if texto == self.falhar:
+            raise RuntimeError("falha de teste")
+        self.geradas.append(texto)
+        return np.zeros(2400, dtype=np.float32), 24000
+
+
+@contextlib.contextmanager
+def voz_falsa(falhar=None, cache=300, ate=120):
+    """Kokoro falsa, paplay anotado (sem tocar nada) e o cache numa pasta limpa dos testes."""
+    import shutil
+    pasta = os.path.join(FAKES, "cache-falas")
+    shutil.rmtree(pasta, ignore_errors=True)
+    antes = (voz._kokoro, voz._tocar, voz.CACHE_FALAS, voz.CACHE_ATE, os.environ.get("XDG_CACHE_HOME"))
+    tocadas = []
+    voz._kokoro, voz.CACHE_FALAS, voz.CACHE_ATE = KokoroFalsa(falhar), cache, ate
+    voz._tocar = lambda tocador, caminho, segundos: tocadas.append((caminho, round(segundos, 2)))
+    os.environ["XDG_CACHE_HOME"] = pasta
+    try:
+        yield voz._kokoro, tocadas
+    finally:
+        voz._kokoro, voz._tocar, voz.CACHE_FALAS, voz.CACHE_ATE = antes[:4]
+        if antes[4] is None:
+            os.environ.pop("XDG_CACHE_HOME", None)
+        else:
+            os.environ["XDG_CACHE_HOME"] = antes[4]
+
+
+def wavs_do_cache():
+    pasta = voz.pasta_do_cache()
+    return sorted(n for n in os.listdir(pasta) if n.endswith(".wav")) if os.path.isdir(pasta) else []
+
+
+def cache_de_falas():
+    erros = []
+    temp = os.path.join(FAKES, "fala.wav")
+    with voz_falsa() as (kokoro, tocadas):
+        voz.falar_kokoro("Abrindo o YouTube, Senhor.", temp, "paplay")
+        voz.falar_kokoro("Abrindo o YouTube, Senhor.", temp, "paplay")
+        if kokoro.geradas != ["Abrindo o YouTube, Senhor."]:
+            erros.append(f"a mesma frase foi gerada de novo: {kokoro.geradas}")
+        if len(tocadas) != 2 or tocadas[0] != tocadas[1] or not tocadas[0][0].startswith(voz.pasta_do_cache()):
+            erros.append(f"não tocou do cache: {tocadas}")
+        if tocadas and tocadas[0][1] != 0.1:
+            erros.append(f"duração errada: {tocadas[0][1]}")
+        voz.falar_kokoro("Abrindo o YouTube, Senhor.", temp, "paplay", voz="pf_dora")
+        if len(kokoro.geradas) != 2:
+            erros.append("outra voz usou o áudio da voz de antes")
+        with open(tocadas[0][0], "wb") as f:
+            f.write(b"estragado")
+        voz.falar_kokoro("Abrindo o YouTube, Senhor.", temp, "paplay")
+        if len(kokoro.geradas) != 3:
+            erros.append("um WAV estragado no cache não foi gerado de novo")
+        if any(n.endswith(".tmp") for n in os.listdir(voz.pasta_do_cache())):
+            erros.append("sobrou arquivo .tmp no cache")
+    return erros
+
+
+def cache_tem_limite():
+    erros = []
+    with voz_falsa(cache=2, ate=20) as (kokoro, tocadas):
+        for i, texto in enumerate(("Um.", "Dois.", "Três.")):
+            voz.falar_kokoro(texto, os.path.join(FAKES, "fala.wav"), "paplay")
+            os.utime(tocadas[-1][0], (1000 + i, 1000 + i))  # a ordem de uso, sem depender do relógio
+        voz.falar_kokoro("Um.", os.path.join(FAKES, "fala.wav"), "paplay")
+        if len(wavs_do_cache()) > 2:
+            erros.append(f"o cache passou do limite: {len(wavs_do_cache())}")
+        if kokoro.geradas.count("Um.") != 2:
+            erros.append(f"a mais antiga não saiu do cache: {kokoro.geradas}")
+        voz.falar_kokoro("Esta frase é comprida demais.", os.path.join(FAKES, "fala.wav"), "paplay")
+        if len(wavs_do_cache()) > 2 or not tocadas[-1][0].startswith(os.path.join(FAKES, "fala-")):
+            erros.append(f"frase longa entrou no cache: {tocadas[-1]}")
+    with voz_falsa(cache=0) as (kokoro, tocadas):
+        voz.falar_kokoro("Oi.", os.path.join(FAKES, "fala.wav"), "paplay")
+        voz.falar_kokoro("Oi.", os.path.join(FAKES, "fala.wav"), "paplay")
+        if wavs_do_cache() or len(kokoro.geradas) != 2:
+            erros.append("CACHE_FALAS = 0 ainda guardou")
+    return erros
+
+
+def fala_em_frases():
+    erros = []
+    temp = os.path.join(FAKES, "fala.wav")
+    with voz_falsa(ate=0) as (kokoro, tocadas):
+        ok = voz.falar_kokoro("Modo estudo, Senhor. Estendendo as telas! Pronto? Sim.", temp, "paplay")
+        if not ok or kokoro.geradas != ["Modo estudo, Senhor.", "Estendendo as telas!", "Pronto?", "Sim."]:
+            erros.append(f"não falou frase por frase: {kokoro.geradas}")
+        if [c for c, _ in tocadas] != [os.path.join(FAKES, f"fala-{i}.wav") for i in (0, 1, 0, 1)]:
+            erros.append(f"arquivos errados (um toca enquanto o outro é gerado): {tocadas}")
+    with voz_falsa(falhar="Segunda.") as (kokoro, tocadas):
+        if not voz.falar_kokoro("Primeira. Segunda. Terceira.", temp, "paplay") or len(tocadas) != 1:
+            erros.append("a Kokoro falhou no meio e o espeak ia repetir a fala inteira")
+    with voz_falsa(falhar="Primeira.") as (kokoro, tocadas):
+        if voz.falar_kokoro("Primeira. Segunda.", temp, "paplay") or tocadas:
+            erros.append("a Kokoro falhou na 1ª frase: devia passar pro espeak")
+    with voz_falsa() as (kokoro, tocadas):
+        def tocar_e_ouvir_chega(tocador, caminho, segundos):
+            tocadas.append(caminho)
+            voz._calado = True
+        voz._tocar = tocar_e_ouvir_chega
+        try:
+            voz.falar_kokoro("Primeira. Segunda. Terceira.", temp, "paplay")
+        finally:
+            voz._calado = False
+        if len(tocadas) != 1:
+            erros.append(f"você mandou parar e ele continuou: {tocadas}")
+    if voz.frases_da_fala("Sim, Senhor?") != ["Sim, Senhor?"] or voz.frases_da_fala("  ") != ["  "]:
+        erros.append("frases_da_fala cortou errado")
+    return erros
+
+
+def uma_fala_de_cada_vez():
+    """O contador acaba (outra thread) enquanto o Orion fala: as duas falas saem uma depois da outra."""
+    import threading
+    tocando, juntas, velho = [0], [], voz._dizer_ja
+
+    def dizer_devagar(texto):
+        tocando[0] += 1
+        juntas.append(tocando[0])
+        time.sleep(0.1)
+        tocando[0] -= 1
+    voz._dizer_ja = dizer_devagar
+    try:
+        ts = [threading.Thread(target=voz.DIZER, args=(t,)) for t in ("Um.", "Dois.", "Três.")]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+    finally:
+        voz._dizer_ja = velho
+    return [] if max(juntas) == 1 else [f"duas falas ao mesmo tempo: {juntas}"]
+
+
+voz.DIZER = DIZER_DE_VERDADE  # o _dizer de verdade (com a trava); os testes trocam o voz._dizer
+conferir("cache de falas: a mesma frase sai do cache, sem gerar de novo (outra voz e WAV estragado: gera)",
+         cache_de_falas())
+conferir("cache de falas: guarda no máximo CACHE_FALAS, só frase curta; 0 desliga", cache_tem_limite())
+conferir("fala em frases: uma toca enquanto a próxima é gerada; falha no meio não repete; 'chega' para",
+         fala_em_frases())
+conferir("uma fala de cada vez: falas de outra thread esperam a vez", uma_fala_de_cada_vez())
+
+
+def abre_antes_de_falar(ir):
+    velho = I.sistema.abrir
+
+    def abrir_anotando(cmd, pasta=None):  # o xdg-open falso roda em segundo plano: anota na hora do Popen
+        with open(os.path.join(FAKES, "log"), "a", encoding="utf-8") as f:
+            f.write(f"ABRIR {' '.join(cmd)}\n")
+        return velho(cmd, pasta)
+    I.sistema.abrir = abrir_anotando
+    try:
+        falar_orion(ir, "orion abre o youtube")
+    finally:
+        I.sistema.abrir = velho
+    em_ordem("ABRIR xdg-open https://www.youtube.com/", "FALA Abrindo o YouTube, Senhor.")
+
+
+teste("abrir: o navegador abre ANTES da fala (carrega enquanto ele fala)", fala_no_log(abre_antes_de_falar))
+
+
+def estudo_enquanto_fala(ir):
+    falar_orion(ir, "orion modo estudo")
+    registro = log()
+    fala = registro.find("FALA Modo estudo, Senhor.")
+    telas = registro.find("escolher-telas")
+    assert fala >= 0 and telas >= 0, registro
+    assert registro.find("FALA Bons estudos") > registro.find("xdg-open https://www.freecodecamp"), registro
+
+
+teste("modo estudo: telas e sites abrem enquanto ele fala; o 'Bons estudos' fica pro fim",
+      fala_no_log(estudo_enquanto_fala))
+
+
+def fim_rapido_regras():
+    erros = []
+    som, quieto = (array_de(3000), array_de(100))
+
+    def p(texto):
+        return json.dumps({"partial": texto})
+
+    def depois(fim, texto, *ts, dados=None):
+        return [fim.pronto(p(texto), t, dados or quieto) for t in ts]
+    fim = I.FimRapido(.5)
+    fim.pronto(p(""), .5, som)  # a fala
+    if depois(fim, "orion pausar", 1.0, 1.25, 1.5) != [False, False, True]:
+        erros.append("'orion pausar' parado e quieto 0,5 s não fechou (ou fechou antes)")
+    fim = I.FimRapido(.5)
+    fim.pronto(p(""), .5, som)
+    if depois(fim, "orion volume", 1.0, 1.5) != [False, False] or depois(fim, "orion volume vinte", 1.6, 2.0, 2.1) \
+            != [False, False, True]:
+        erros.append("o tempo não recomeçou quando o parcial mudou")
+    fim = I.FimRapido(.5)
+    fim.pronto(p(""), .5, som)
+    if depois(fim, "orion pausar", 1.0, 1.5, 2.0, dados=som) != [False, False, False]:
+        erros.append("fechou com som ainda chegando (o parcial do Vosk às vezes atrasa: 'pula essa... música')")
+    if depois(fim, "orion pausar", 2.25, 2.5) != [False, True]:
+        erros.append("depois do som, 0,5 s quieto devia fechar")
+    fim = I.FimRapido(.5)
+    if any(depois(fim, "orion pausar", 1.0, 2.0, 9.0, dados=bytes(4000))):
+        erros.append("fechou sem ter ouvido fala nenhuma (só silêncio)")
+    for texto in ("orion abrir o youtube", "pausar", "orion pausar o", "orion pausar o contador", "", "orion"):
+        fim = I.FimRapido(.5)
+        fim.pronto(p(""), .5, som)
+        if any(depois(fim, texto, 1.0, 2.0, 9.0)):
+            erros.append(f"fechou cedo '{texto}' (não é 'orion' + um comando do SEM_FEEDBACK inteiro)")
+    fim = I.FimRapido(0)
+    fim.pronto(p(""), .5, som)
+    if any(depois(fim, "orion pausar", 1.0, 9.0)):
+        erros.append("FIM_RAPIDO = 0 ainda fechou cedo")
+    if I.FimRapido(.5).pronto("isso não é json", 1.0, quieto) or I.FimRapido(.5).pronto("[]", 1.0, quieto):
+        erros.append("parcial estragado fechou a fala")
+    if I.nivel(b"") != 0 or round(I.nivel(array_de(1000))) != 1000:
+        erros.append("nivel() errado")
+    return erros
+
+
+def array_de(amplitude, n=2000):
+    """Um bloco de áudio de 16 bits com volume (RMS) = amplitude."""
+    import array
+    return array.array("h", [amplitude, -amplitude] * (n // 2)).tobytes()
+
+
+conferir("fim rápido: só 'orion' + comando do SEM_FEEDBACK, parado e quieto FIM_RAPIDO s; 0 desliga",
+         fim_rapido_regras())
+
+
+class RecParado:
+    """O Vosk que não fecha a fala sozinho (ainda espera 'o contador'?): o parcial fica parado."""
+
+    def __init__(self, texto):
+        self.texto, self.finais, self.blocos = texto, [], 0
+
+    def Reset(self):
+        pass
+
+    def AcceptWaveform(self, dados):
+        self.blocos += 1
+        return False
+
+    def PartialResult(self):
+        return json.dumps({"partial": self.texto if self.blocos > 1 else ""})
+
+    def FinalResult(self):
+        self.finais.append(self.blocos)
+        texto, self.texto = self.texto, ""
+        return json.dumps({"text": texto, "result": [{"word": w, "conf": .95, "start": .1 * i, "end": .1 * i + .1}
+                                                     for i, w in enumerate(texto.split())]})
+
+
+def pausa_sem_esperar_o_vosk(ir):
+    rec = RecParado("orion pausar")
+    I.rodar([array_de(3000, 2000)] * 2 + [b"\0" * 4000] * 10, rec, ir)
+    _com("Pause")
+    assert rec.finais[:1] == [6], f"fechou nos blocos {rec.finais} (o parcial apareceu no 2º: 0,5 s = 4 blocos depois)"
+
+
+def abrir_espera_o_vosk(ir):
+    rec = RecParado("orion abrir o youtube")
+    I.rodar([array_de(3000, 2000)] * 2 + [b"\0" * 4000] * 10, rec, ir)
+    assert rec.finais == [12], f"fechou cedo: {rec.finais} (só o fim do arquivo devia fechar)"
+
+
+teste("fim rápido no laço: 'orion pausar' parado 0,5 s pausa sem esperar o Vosk", pausa_sem_esperar_o_vosk,
+      spotify="Playing")
+teste("fim rápido no laço: 'abrir o youtube' (fora do SEM_FEEDBACK) espera o Vosk", abrir_espera_o_vosk)
+cenario("fecha o Spotify e pausa (emendado)", [(1, "orion pausa e fecha o suporte", .95)],
+        ["Fechei o Spotify, Senhor."], log_tem=["Player.Pause", "FAKE pkill -TERM -o -x spotify"])
+conferir("fechar: 'fecha tudo' continua sendo o fecha tudo (a frase mais longa ganha); 'aba' não entra",
+         [f"{f!r} virou {frases.interpretar(frases.normalizar(f).split(), PL)}" for f, i in {
+             "fecha tudo": ("fechar_tudo", None), "fechar todos os programas": ("fechar_tudo", None),
+             "fecha o terminal": ("fechar", "terminal"), "fecha as guias do youtube": ("fechar", "youtube"),
+             "pode fechar a guia do youtube": ("fechar", "youtube"),
+             "fecha a aba do youtube": None}.items()  # "aba do" atrapalhava o "abre o" (medido): fica de fora
+          if frases.interpretar(frases.normalizar(f).split(), PL) != i])
+conferir("fechar: todo app com processo usa nome exato (sem espaço) e nenhum PROTEGIDO fecha",
+         [f"{k}: {a.get('processo')!r}" for k, a in I.APPS.items()
+          if a.get("processo") and (" " in a["processo"] or a["processo"].startswith("-"))])
+
 
 # ================================ BOM DIA ================================
 import http.server  # noqa: E402
@@ -1101,16 +2153,15 @@ def abre_dois_sem_o_e(ir):
 
 
 def emendado_uma_fala(ir):
-    ir.ouviu([(w, .95) for w in "orion pausar e abrir filmes".split()])
-    _igual(FALAS, ["Música pausada e abrindo o Gocine, Senhor."])
-    _com("Player.Pause")
+    ir.ouviu([(w, .95) for w in "orion abrir filmes e que horas sao".split()])
+    _igual(FALAS, ["Abrindo o Gocine e são vinte e duas horas, Senhor."])
 
 
 def acorda_e_pausa(ir):
     ir.ouviu([(w, .95) for w in "orion me acorda as cinco e meia e pausar".split()])
     marcado_para("22/12 05:30")
     _com("Player.Pause")
-    _igual(FALAS, ["Despertador marcado para amanhã, às cinco e meia e música pausada, Senhor."])
+    _igual(FALAS, ["Despertador marcado para amanhã, às cinco e meia, Senhor."])  # a pausa é calada (SEM_FEEDBACK)
 
 
 def mudo_fala_antes(ir):
@@ -1120,10 +2171,12 @@ def mudo_fala_antes(ir):
         no_mudo.append(open(os.path.join(FAKES, "mudo")).read().strip())
         FALAS.append(texto)
     voz._dizer = dizer
+    I.SEM_FEEDBACK.remove("mudo")  # com o mudo fora do SEM_FEEDBACK, ele avisa ANTES de silenciar
     try:
         ir.ouviu([(w, .95) for w in "orion pausar e mudo".split()])
     finally:
         voz._dizer = dizer_falso
+        I.SEM_FEEDBACK.append("mudo")
     _igual(no_mudo, ["no"])
     conferir_estado("mudo", "yes")
 
@@ -1143,38 +2196,61 @@ teste("emendados: roda na ordem e fala UM resumo", emendado_uma_fala, log_tem=["
 teste("emendados: 'me acorda às cinco e meia e pausar'", acorda_e_pausa)
 cenario_estado("emendados: 'modo noite e também volume trinta' (o volume vem depois)",
                [(1, "orion modo noite e também volume trinta", .95)],
-               ["Modo noite. Brilho do monitor em 30 e volume em 20 por cento. Volume em 30 por cento, Senhor."],
-               ("volume", "30"), log_tem=["ddcutil setvcp 10 30"])
+               ["Modo noite, Senhor. Brilho do monitor em 30 e volume em 20 por cento."],
+               ("volume", "30"), log_tem=["ddcutil setvcp 10 30"], nao_falou=["Volume em 30"])
 cenario("emendados: 'que horas são e depois previsão do tempo'",
         [(1, "orion que horas são e depois previsão do tempo", .95)],
         ["São vinte e duas horas. Agora em Recife faz 27 graus"], antes=BOM_DIA)
 cenario("emendados: parte que não entendeu é avisada e o resto roda", [(1, "orion pausar e lá sei e voltar", .95)],
-        ["Música pausada e voltando a música, Senhor. Não entendi a parte: lá sei."],
+        ["Não entendi a parte: lá sei."], nao_falou=["Música pausada", "Voltando"],
         log_tem=["Player.Pause", "Player.Previous"])
 cenario("emendados: só uma frase + sobra também roda e avisa", [(1, "orion volume trinta e cinco", .95)],
-        ["Volume em 30 por cento, Senhor. Não entendi a parte: cinco."])
+        ["Não entendi a parte: cinco."], nao_falou=["Volume em"])
 cenario("emendados: sobra SEM conector não roda nada ('que filme agenda vai chover hoje')",
         [(1, "orion que filme agenda vai chover hoje", .95)], ["Não entendi, Senhor."], nao_falou=["agenda", "chover"])
 cenario("emendados: sem conector vale se entendeu tudo ('pausar abrir filmes')", [(1, "orion pausar abrir filmes", .95)],
-        ["Música pausada e abrindo o Gocine, Senhor."])
+        ["Abrindo o Gocine, Senhor."], nao_falou=["Música pausada"], log_tem=["Player.Pause"])
 cenario("emendados: nada conhecido continua 'não entendi'", [(1, "orion lá sei", .95)], ["Não entendi, Senhor."],
         log_nao_tem=["Player"])
-cenario("emendados: perigosa pede confirmação, o resto roda antes",
-        [(1, "orion pausar e desligar o computador", .95), (3, "sim", 1)],
-        ["Música pausada, Senhor. Desligar o computador. Confirma, Senhor? Diga sim ou não.",
-         "Simulação concluída, Senhor."], dry=True,
-        log_tem=["Player.Pause", "desligar-hacker --barra DRY_RUN=1"], log_nao_tem=["systemctl"])
-cenario("emendados: duas perigosas = uma confirmação só, a outra fica de fora",
-        [(1, "orion reiniciar e desligar o computador", .95), (3, "não", 1)],
-        ["Só confirmo uma coisa por vez, então ficou de fora: desligar. Reiniciar o computador. Confirma, Senhor?",
-         "Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
+def por_ultimo(ir, frase, primeiro, ultimo):
+    ir.t = 1
+    ir.ouviu([(w, .95) for w in f"orion {frase}".split()])
+    esperar_log([primeiro, ultimo])
+    registro = log()
+    assert primeiro in registro and ultimo in registro, f"faltou no log: {registro!r}"
+    assert registro.index(primeiro) < registro.index(ultimo), f"{ultimo!r} não rodou por último"
+
+
+teste("emendados: o desligar roda por ÚLTIMO, mesmo falado primeiro",
+      lambda ir: por_ultimo(ir, "desligar o computador e pausar", "Player.Pause", "desligar-hacker --barra DRY_RUN=1"),
+      dry=True, falou=["Simulação concluída, Senhor."], nao_falou=["Confirma", "Música pausada"])
+teste("emendados: pausa e fecha tudo (a pausa roda antes, calada)",
+      lambda ir: por_ultimo(ir, "pausa e fecha tudo", "Player.Pause", "pkill -TERM -o -x code"),
+      falou=["Fechei o VS Code"], nao_falou=["Música pausada", "Confirma"])
+cenario("emendados: dois destrutivos = só o primeiro, o outro fica de fora",
+        [(1, "orion reiniciar e desligar o computador", .95)],
+        ["Só faço uma dessas por vez, então ficou de fora: desligar.", "Simulação concluída, Senhor."], dry=True,
+        log_tem=["desligar-hacker --barra systemctl reboot DRY_RUN=1"], log_nao_tem=["--barra DRY_RUN=1"])
+teste("emendados: destrutivo com palavra mal ouvida fica de fora, o resto roda",
+      lambda ir: palavra_fraca(ir, "abrir filmes e desligar o computador", "computador"),
+      falou=["Abrindo o Gocine, Senhor. Não tenho certeza, Senhor, então ficou de fora: desligar. Repete?"],
+      log_tem=["xdg-open https://web.gocine.app/"], log_nao_tem=NAO_DESLIGOU)
+teste("emendados: 'Orion' fraco + destrutivo: o destrutivo fica de fora",
+      lambda ir: palavra_fraca(ir, "pausar e suspender", None, orion=.5),
+      falou=["Não tenho certeza, Senhor, então ficou de fora: suspender. Repete?"],
+      log_tem=["Player.Pause"], log_nao_tem=["systemctl"])
+cenario("emendados: tudo do SEM_FEEDBACK = não fala nada", [(1, "orion pausar e próxima", .95)], [],
+        nao_falou=["Senhor"], log_tem=["Player.Pause", "Player.Next"])
+conferir("SEM_FEEDBACK: os comandos rápidos que você pediu",
+         [] if set(I.SEM_FEEDBACK) == {"pausar", "continuar", "proxima", "anterior", "volume", "volume_passo", "mudo",
+                                      "tirar_mudo", "brilho", "brilho_passo"} else [f"SEM_FEEDBACK = {I.SEM_FEEDBACK}"])
 teste("emendados: o mudo fala ANTES de silenciar", mudo_fala_antes)
-cenario("emendados: o resumo em português sai antes do inglês", [(1, "orion pausar e lê em inglês", .95)],
-        ["Música pausada, Senhor. | [en] Hello, Senhor. This is a test."], antes=lambda: arquivo("copiado", TEXTO_EN))
+cenario("emendados: o resumo em português sai antes do inglês", [(1, "orion abrir filmes e lê em inglês", .95)],
+        ["Abrindo o Gocine, Senhor. | [en] Hello, Senhor. This is a test."], antes=lambda: arquivo("copiado", TEXTO_EN))
 teste("emendados: o 'repete' repete o resumo", repete_o_resumo)
 teste("emendados: 'Orion' fraco + comandos claros: executa",
       lambda ir: ir.ouviu([("orion", .5), ("pausar", .95), ("e", .9), ("voltar", .95)]),
-      falou=["Música pausada e voltando a música, Senhor."], log_tem=["Player.Pause", "Player.Previous"])
+      nao_falou=["Senhor"], log_tem=["Player.Pause", "Player.Previous"])
 teste("emendados: 'Orion' fraco + sobra: ignora",
       lambda ir: ir.ouviu([("orion", .5), ("pausar", .95), ("la", .9)]), nao_falou=["Senhor"],
       log_nao_tem=["Player"])
@@ -1222,8 +2298,9 @@ def variacoes_ok():
 teste("variações: imperativo, 'pode', 'me', com e sem artigo (e toda playlist)", lambda ir: variacoes_ok())
 for f in ("toca a treino", "solta o treino", "bota minha treino", "coloca a pela eles treino", "toca minha treino"):
     cenario(f"playlist: '{f}'", [(1, "orion " + f, .95)], ["Tocando a playlist treino, Senhor."], log_tem=["OpenUri"])
-cenario("variação perigosa ainda confirma ('desliga o computador')", [(1, "orion desliga o computador", .95), (3, "não", 1)],
-        ["Desligar o computador. Confirma, Senhor?", "Cancelado"], log_nao_tem=["desligar-hacker", "systemctl"])
+cenario("variação do desligar também vai direto pra barra ('desliga o computador')",
+        [(1, "orion desliga o computador", .95)], ["Simulação concluída"], dry=True, nao_falou=["Confirma"],
+        log_tem=["desligar-hacker --barra DRY_RUN=1"])
 
 # ========================= SITES E APPS (FASE 2) =========================
 from ajustes import APPS, SITES
@@ -1249,7 +2326,8 @@ cenario("abrir app que não está instalado", [(1, "orion abre o gravador", .95)
 cenario("abrir minecraft pelo 'entra no'", [(1, "orion entra no maine craft", .95)], ["Abrindo o Minecraft, Senhor."],
         ambiente=MINE, log_tem=["flatpak run com.mojang.Minecraft"], log_nao_tem=["pkill"])
 cenario("emendado: pausa e abre o youtube", [(1, "orion pausa e abre o youtube", .95)],
-        ["Música pausada e abrindo o YouTube, Senhor."], log_tem=["Player.Pause", "xdg-open https://www.youtube.com/"])
+        ["Abrindo o YouTube, Senhor."], nao_falou=["Música pausada"],
+        log_tem=["Player.Pause", "xdg-open https://www.youtube.com/"])
 
 
 def sites_no_codigo():
@@ -1703,29 +2781,23 @@ cenario("atualizar sem histórico do apt: só avisa que terminou", [(1, "orion a
 
 # ---- 11. fecha tudo ----
 TODOS = "o VS Code, o Chrome, o Firefox, o Spotify, o OBS, o Discord, os Arquivos e as Configurações"
-cenario("fecha tudo -> sim: SIGTERM em cada app da lista", [(1, "orion fecha tudo", .95), (3, "sim", 1)],
-        ["Fechar tudo: os apps abertos da lista, menos o terminal e eu. Salvou tudo? Confirma, Senhor?",
-         f"Fechei {TODOS}, Senhor."],
+cenario("fecha tudo: SIGTERM em cada app da lista na hora, sem perguntar", [(1, "orion fecha tudo", .95)],
+        [f"Fechei {TODOS}, Senhor."], nao_falou=["Confirma"],
         log_tem=[f"FAKE pkill -TERM -o -x {p}" for p in I.rotina.FECHAR_TUDO.values()],
         log_nao_tem=["-9", "KILL", "cosmic-term", "python"])
-cenario("fecha tudo: fala só o que estava aberto", [(1, "orion fecha tudo", .95), (3, "sim", 1)],
+cenario("fecha tudo: fala só o que estava aberto", [(1, "orion fecha tudo", .95)],
         ["Fechei o VS Code e o Spotify, Senhor."], ambiente={"FAKE_PKILL_ABERTOS": "code spotify"})
-cenario("fecha tudo com nada aberto", [(1, "orion fecha todos os programas", .95), (3, "sim", 1)],
+cenario("fecha tudo com nada aberto", [(1, "orion fecha todos os programas", .95)],
         ["Não tinha nada aberto para fechar, Senhor."], ambiente={"FAKE_PKILL": "1"})
-cenario("fecha tudo -> não", [(1, "orion fecha tudo", .95), (3, "não", 1)], ["Cancelado, Senhor. Nada foi fechado."],
-        log_nao_tem=["pkill"])
-cenario("fecha tudo (dry-run)", [(1, "orion fecha tudo", .95), (3, "sim", 1)],
+cenario("fecha tudo (dry-run)", [(1, "orion fecha tudo", .95)],
         [f"Simulação, Senhor. Eu fecharia {TODOS}."], dry=True, log_nao_tem=["pkill"])
 LISTA_DE_VERDADE = dict(I.rotina.FECHAR_TUDO)
-cenario("fecha tudo nunca fecha o terminal nem o Orion (mesmo na lista)", [(1, "orion fecha tudo", .95), (3, "sim", 1)],
+cenario("fecha tudo nunca fecha o terminal nem o Orion (mesmo na lista)", [(1, "orion fecha tudo", .95)],
         ["Fechei o VS Code, Senhor."], saida=["🛡 cosmic-term está protegido", "🛡 python3 está protegido"],
         antes=lambda: (I.rotina.FECHAR_TUDO.clear(), I.rotina.FECHAR_TUDO.update(
             {"o terminal": "cosmic-term", "o Orion": "python3", "a sessão": "cosmic-session", "o VS Code": "code"})),
         depois=lambda ir: (I.rotina.FECHAR_TUDO.clear(), I.rotina.FECHAR_TUDO.update(LISTA_DE_VERDADE)),
         log_tem=["FAKE pkill -TERM -o -x code"], log_nao_tem=["cosmic-term", "python3", "cosmic-session"])
-cenario("emendado: pausa e fecha tudo (a pausa roda, o fecha tudo pergunta)",
-        [(1, "orion pausa e fecha tudo", .95), (3, "não", 1)],
-        ["Música pausada, Senhor. Fechar tudo:", "Cancelado"], log_tem=["Player.Pause"], log_nao_tem=["pkill"])
 
 # ---- 12. grava a tela ----
 VIDEOS = os.path.join(os.environ["HOME"], "Videos")
@@ -1824,8 +2896,8 @@ esperado = set(["orion", "[unk]"] + frases.SIM + frases.NAO + frases.ISCAS
 conferir("gramática da confirmação: só sim, não, iscas e 'orion'", [] if set(gc) == esperado else [f"veio: {gc}"])
 iscas_que_confirmam = [i for i in frases.ISCAS if frases.resposta(frases.normalizar(i).split())]
 conferir("nenhuma isca confirma nada", [f"confirmam: {iscas_que_confirmam}"] if iscas_que_confirmam else [])
-cenario("isca na confirmação cancela ('cinco' não é 'sim')", [(1, "orion reiniciar", .95), (3, "cinco", 1)],
-        ["Cancelado, Senhor. O computador continua ligado."], log_nao_tem=["desligar-hacker", "systemctl"])
+cenario("isca na confirmação cancela ('cinco' não é 'sim')", [(1, "orion modo jogo", .95), (3, "cinco", 1)],
+        ["Cancelado, Senhor. Nada foi fechado."], log_nao_tem=["pkill", "minecraft"])
 # Palavras que soam como "sim" ou "não" fazem a confirmação errar: nenhuma frase pode ter elas
 PARECIDAS = {"cem", "sem", "assim", "nao e", "mao", "pao"}
 perigosas = sorted({p for c in frases.COMANDOS for p in frases.normalizar(c).split() if p in PARECIDAS})
@@ -1999,6 +3071,124 @@ iscas_de_parar = {p for f in frases.PARAR for p in frases.normalizar(f).split()}
                  {p for f in gp if f not in frases.PARAR and " " not in f for p in [frases.normalizar(f)]}
 conferir("gramática de parar: frases de parar + iscas que não são palavras de parar",
          [f"faltou: {p}" for p in frases.PARAR if p not in gp] + [f"isca que é palavra de parar: {iscas_de_parar}"] * bool(iscas_de_parar))
+
+# ============================== FASE 2: CONECTORES, JANELA E LIMITE ==============================
+for _c in ("e logo depois", "depois disso", "e na sequência", "na sequência", "aí depois", "e por fim", "por fim",
+           "por último", "mais", "ah e", "vírgula"):
+    cenario(f"conector novo: 'pausar {_c} abrir filmes'", [(1, f"orion pausar {_c} abrir filmes", .95)],
+            ["Abrindo o Gocine, Senhor."], log_tem=["Player.Pause", "xdg-open https://web.gocine.app/"])
+cenario("o conector 'mais' não estraga o 'mais alto'", [(1, "orion pausar e mais alto", .95)], [],
+        log_tem=["Player.Pause"], antes=lambda: arquivo("volume", "50"),
+        depois=lambda ir: conferir_estado("volume", "60"))
+cenario("janela: 'abre o youtube [pausa] abre o github [pausa] e pausa a música'",
+        [(1, "orion abre o youtube", .95), (3, "abre o quite rabi", .95), (5, "e pausa a música", .95)],
+        ["Abrindo o YouTube, Senhor.", "Abrindo o seu GitHub, Senhor."],
+        log_tem=["xdg-open https://www.youtube.com/", "xdg-open https://github.com/briandevbr", "Player.Pause"])
+cenario("janela: fecha sozinha (fala depois de 2,5 s não vale)", [(1, "orion abre o youtube", .95), (4, "pausar", .95)],
+        ["Abrindo o YouTube, Senhor."], log_nao_tem=["Player.Pause"])
+cenario("janela: nunca os sem 'sim' (desligar sem 'Orion' é ignorado, calado)",
+        [(1, "orion abre o youtube", .95), (2, "desligar o computador", .95)], ["Abrindo o YouTube, Senhor."],
+        nao_falou=["Não tenho certeza"], dry=True, log_nao_tem=["desligar-hacker", "systemctl"])
+cenario("janela: pergunta e conversa não valem (FORA_DA_JANELA)",
+        [(1, "orion abre o youtube", .95), (2, "que dia é hoje", .95), (2.5, "tudo bem com você", .95)],
+        ["Abrindo o YouTube, Senhor."], nao_falou=["Hoje é", "Tudo bem"])
+cenario("janela: começando com artigo solto não vale ('a próxima estação')",
+        [(1, "orion abre o youtube", .95), (2, "a próxima", .95)], ["Abrindo o YouTube, Senhor."],
+        log_nao_tem=["Player.Next"])
+cenario("janela: 'próxima' sem artigo vale", [(1, "orion abre o youtube", .95), (2, "próxima", .95)],
+        ["Abrindo o YouTube, Senhor."], log_tem=["Player.Next"])
+teste("janela: artigo com nota baixa não barra ('abre o instagram' com o 'o' em 0,5)",
+      lambda ir: (ir.ouviu([(w, .95) for w in "orion abre o youtube".split()]), setattr(ir, "t", 2),
+                  ir.ouviu([("abre", .95), ("o", .5), ("instagram", .95)])),
+      log_tem=["xdg-open https://www.instagram.com/"])
+teste("janela: palavra do comando com nota baixa barra ('abre' em 0,6)",
+      lambda ir: (ir.ouviu([(w, .95) for w in "orion abre o youtube".split()]), setattr(ir, "t", 2),
+                  ir.ouviu([("abre", .6), ("o", .95), ("instagram", .95)])),
+      log_nao_tem=["instagram"])
+cenario("janela: palavra mal ouvida não vale", [(1, "orion abre o youtube", .95), (2, "pausar", .6)],
+        ["Abrindo o YouTube, Senhor."], log_nao_tem=["Player.Pause"])
+cenario("janela: conversa (não é comando) é ignorada", [(1, "orion abre o youtube", .95), (2, "pausar lá sei", .95)],
+        ["Abrindo o YouTube, Senhor."], nao_falou=["Não entendi"], log_nao_tem=["Player.Pause"])
+cenario("janela: não abre depois de um 'Não entendi'", [(1, "orion lá sei", .95), (2, "pausar", .95)],
+        ["Não entendi, Senhor."], log_nao_tem=["Player.Pause"])
+cenario("janela: não abre enquanto espera o 'sim'", [(1, "orion modo jogo", .95), (2, "abrir filmes", .95)],
+        ["Cancelado, Senhor. Nada foi fechado."], log_nao_tem=["gocine", "pkill"])
+
+
+def janela_pelo_comeco(ir):
+    ir.t = 1
+    ir.ouviu([(w, .95) for w in "orion abre o youtube".split()])
+    ir.t, ir.comecou_em = 5.0, 3.0  # a fala acabou em 5 s, mas COMEÇOU em 3 s: dentro dos 2,5 s
+    ir.ouviu([("pausar", .95)])
+    _com("Player.Pause")
+    resultado = '{"result": [{"word": "pausar", "start": 4.0, "end": 4.6}]}'
+    assert abs(I.desde_o_comeco(resultado, 5.5) - 1.5) < 1e-9 and I.desde_o_comeco('{"text": ""}', 5.0) == 0.0
+
+
+def janela_desligada(ir):
+    antes, I.JANELA_CONTINUACAO = I.JANELA_CONTINUACAO, 0
+    try:
+        ir.t = 1
+        ir.ouviu([(w, .95) for w in "orion abre o youtube".split()])
+        ir.t = 2
+        ir.ouviu([("pausar", .95)])
+    finally:
+        I.JANELA_CONTINUACAO = antes
+    _sem("Player.Pause")
+
+
+def janela_no_ditado(ir):
+    ditando(ir, "oi")
+    assert ir.continua_ate is None, "a janela abriu junto com o ditado"
+    ir.ouviu_livre("parar ditado")
+    assert ir.estado == "parado" and ir.continua_ate is None, "a janela abriu depois do ditado"
+
+
+teste("janela: conta do COMEÇO da próxima fala", janela_pelo_comeco)
+teste("janela: JANELA_CONTINUACAO = 0 desliga", janela_desligada)
+teste("janela: nunca no ditado", janela_no_ditado)
+NOVE = " e ".join(f"abre o {s}" for s in ("youtube", "instagram", "gmail", "gemini", "claude", "chat", "zape",
+                                          "no chão", "go cine"))
+cenario("MAX_EMENDADOS: 9 comandos numa fala = faz os 8 primeiros e avisa", [(1, f"orion {NOVE}", .95)],
+        ["fiz os 8 primeiros e ficou um de fora."], log_tem=["xdg-open https://web.whatsapp.com/"],
+        depois=lambda ir: (esperar_log(["notion"]), _sem("gocine")) and None)
+conferir("CONFLITOS continua vazia (pausar/continuar sozinhos são da música)",
+         [str(c) for c in frases.CONFLITOS] + [f"{f}: {frases.COMANDOS.get(f)}" for f in ("pausar", "continuar")
+                                               if frases.COMANDOS.get(f, ("",))[0] not in ("pausar", "continuar")])
+
+# ============================== MEDIÇÃO DE TEMPO (TEMPOS) ==============================
+import tempos  # noqa: E402
+
+
+def medicao_de_tempo(ir):
+    caminho = os.path.join(FAKES, "tempos.log")
+    if os.path.exists(caminho):
+        os.remove(caminho)
+    tempos.TEMPOS = False
+    tempos.comecar(0.9)
+    tempos.marcar("comando", rotulo="pausar")
+    assert tempos.fechar(caminho) is None and not os.path.exists(caminho), "desligado, mediu mesmo assim"
+    tempos.TEMPOS = True
+    try:
+        tempos.comecar(0.9)
+        with contextlib.redirect_stdout(io.StringIO()):
+            ir.ouviu([(w, .95) for w in "orion pausar".split()])
+            texto = tempos.fechar(caminho)
+        assert texto and texto.startswith("⏱ pausar | espera do Vosk 0.90 s"), f"linha errada: {texto!r}"
+        for parte in ("comando", "ação", "efeito", "total"):  # a fala dos testes é falsa: sem marca de fala
+            assert parte in texto, f"faltou {parte!r} em {texto!r}"
+        with open(caminho, encoding="utf-8") as f:
+            assert "⏱ pausar" in f.read(), "não escreveu no log"
+        tempos.comecar(1.0)  # fala que não virou comando: não escreve nada
+        assert tempos.fechar(caminho) is None, "mediu uma fala sem comando"
+        tempos.marcar("acao")  # sem medida aberta: não quebra
+    finally:
+        tempos.TEMPOS = False
+    resultado = '{"result": [{"word": "orion", "end": 1.5}, {"word": "pausar", "end": 2.25}]}'
+    assert abs(I.espera_do_vosk(resultado, 3.0) - 0.75) < 1e-9 and I.espera_do_vosk('{"text": ""}', 3.0) == 0.0
+
+
+teste("medição de tempo: liga no ajuste, marca cada etapa e escreve no orion.log", medicao_de_tempo)
 
 # ============================== VOZ DE VERDADE ==============================
 antes = len(os.listdir(os.path.join(FAKES, "falas"))) if os.path.isdir(os.path.join(FAKES, "falas")) else 0

@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
-# FALSO: NÃO desliga, reinicia nem suspende nada; só anota.
+# FALSO: NÃO desliga, reinicia nem suspende nada; só anota. FAKE_SYSTEMCTL=1: finge que falhou.
 echo "FAKE systemctl $*" >> "${ORION_FAKES:?}/log"
+exit "${FAKE_SYSTEMCTL:-0}"

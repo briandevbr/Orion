@@ -10,7 +10,9 @@ import re
 import sys
 import unicodedata
 
-from ajustes import APPS, NOME, PROJETOS, SITES  # 'abrir organize me', 'abre o youtube'...
+from ajustes import (APPS, FRASES_CONTADOR, MAX_CONTADORES, NOME, PROJETOS, SITES, TRILHAS,  # 'abre o youtube'...
+                     UNIDADE_SEM_NOME, UNIDADES_DE_TEMPO)
+from relogio import extenso
 
 
 def normalizar(texto):
@@ -56,7 +58,9 @@ vazia veja vindo voz ótimo graus minutos foco tocando""".split()
 # Entram na gramática como frases soltas: o Vosk monta a gramática como um modelo de pares de palavras
 # (bigrama) que volta pro começo depois de cada frase, então "comando + conector + comando" já passa.
 CONECTORES = ["e", "e também", "também", "quero também", "e depois", "depois", "aí", "e aí", "em seguida",
-              "além disso", "e ainda", "e mais", "junto com"]
+              "além disso", "e ainda", "e mais", "junto com",
+              "e logo depois", "depois disso", "e na sequência", "na sequência", "aí depois", "e por fim", "por fim",
+              "por último", "mais", "ah e", "vírgula"]
 
 # Frase (do jeito que você fala) -> (ação, argumento)
 COMANDOS = {}
@@ -179,6 +183,11 @@ _frases("modo_estudo", "modo estudo", "modo estudos", "hora de estudar", "vamos 
         "começar a estudar", "modo de estudo", "ativar o modo estudo", "ligar o modo estudo", "quero estudar",
         "começar o modo estudo")
 # Medido e tirado: "vou estudar" e "partiu estudar" (conversa normal virava modo estudo).
+# Trilhas do ajustes.py: "modo estudo java", "estudar java"... ({} = como o Vosk escreve o nome da trilha)
+FRASES_TRILHA = ["modo estudo {}", "estudar {}", "vamos estudar {}", "bora estudar {}"]
+for _trilha, _item in TRILHAS.items():
+    for _f in _item["falado"]:
+        _frases("modo_estudo", *[m.format(_f) for m in FRASES_TRILHA], arg=_trilha)
 
 _frases("pomodoro", "pomodoro", "iniciar pomodoro", "começar pomodoro", "começar o pomodoro", "modo foco",
         "iniciar o pomodoro", "ligar o pomodoro", "ativar o pomodoro", "ativar o modo foco")
@@ -186,6 +195,45 @@ _frases("parar_pomodoro", "parar pomodoro", "parar o pomodoro", "cancelar pomodo
         "cancelar o pomodoro", "encerrar o pomodoro", "desligar o pomodoro")
 _frases("quanto_falta", "quanto falta", "quanto tempo falta", "como está o pomodoro", "como tá o pomodoro",
         "quanto falta do pomodoro", "quanto tempo ainda")
+_frases("pausar_pomodoro", "pausar o pomodoro", "pausar pomodoro", "dar uma pausa no pomodoro")
+_frases("continuar_pomodoro", "continuar o pomodoro", "continuar pomodoro", "voltar o pomodoro",
+        "voltar pro pomodoro")
+
+
+# -------------------------------- CONTADOR --------------------------------
+def tempos_falados():
+    """Os tempos que dá pra pedir, do UNIDADES_DE_TEMPO: 'vinte minutos' -> 1200, 'uma hora e meia' -> 5400,
+    'meia hora' -> 1800 e, da UNIDADE_SEM_NOME, o número sozinho: 'vinte' -> 1200."""
+    tempos = {}
+    for nome, u in UNIDADES_DE_TEMPO.items():
+        um, varios = u["falado"]
+        fem = u.get("feminino", False)
+        meia = "meia" if fem else "meio"
+        for n in range(1, u["ate"] + 1):
+            numero = extenso(n, feminino=fem)
+            tempos[f"{numero} {um if n == 1 else varios}"] = n * u["segundos"]
+            if u.get("e_meia"):
+                tempos[f"{numero} {um if n == 1 else varios} e {meia}"] = n * u["segundos"] + u["segundos"] // 2
+            if nome == UNIDADE_SEM_NOME:
+                tempos.setdefault(numero, n * u["segundos"])
+        if u.get("e_meia"):
+            tempos[f"{meia} {um}"] = u["segundos"] // 2
+    return tempos
+
+
+for _tempo, _s in tempos_falados().items():
+    _frases("contador", *[m.format(_tempo) for m in FRASES_CONTADOR], arg=_s)
+# Sem número: o contador mais recente. Com número ("pausa o contador dois"): aquele.
+for _acao, _jeitos in (("pausar_contador", ["pausar o contador", "pausar contador"]),
+                       ("continuar_contador", ["continuar o contador", "continuar contador", "voltar o contador"]),
+                       ("cancelar_contador", ["cancelar o contador", "cancelar contador", "parar o contador",
+                                              "encerrar o contador", "desligar o contador", "tirar o contador"]),
+                       ("quanto_falta_contador", ["quanto falta do contador", "quanto falta no contador",
+                                                  "quanto tempo falta do contador", "como está o contador",
+                                                  "como tá o contador"])):
+    _frases(_acao, *_jeitos)
+    for _n in range(1, MAX_CONTADORES + 1):
+        _frases(_acao, *[f"{j} {extenso(_n)}" for j in _jeitos], arg=_n)
 
 for _nome in PROJETOS:
     _frases("abrir_projeto", f"abrir {_nome}", f"abrir o {_nome}", f"abrir projeto {_nome}",
@@ -241,6 +289,18 @@ for _qual, _item in list(SITES.items()) + list(APPS.items()):
         _frases(_acao, f"abrir {_art} {_f}", f"abrir {_f}", f"entrar {NO[_art]} {_f}", f"vai {NO[_art]} {_f}",
                 f"ir {NO[_art]} {_f}", arg=_arg)
 
+# "fecha o X", "fechar o X", "fecha a guia do X", "pode fechar o X"... (site = a aba; app = o programa)
+# Sem "fechar a aba do X": medido, o "aba do" virava concorrente do "abre o" (os acertos do "abre o X" caíram
+# de 166 pra 156 em 200). "Guia" é o nome que o Chrome usa em português.
+DO = {"o": "do", "a": "da", "os": "dos", "as": "das"}
+for _qual, _item in list(SITES.items()) + list(APPS.items()):
+    _art = _item.get("artigo", "o")
+    for _f in _item["falado"]:
+        _frases("fechar", f"fechar {_art} {_f}", f"fechar {_f}", arg=_qual)
+        if _qual in SITES:
+            _frases("fechar", *[f"fechar {g} {DO[_art]} {_f}" for g in ("a guia", "as guias")],
+                    arg=_qual)
+
 # ------------------------------- FILMES --------------------------------
 _frases("filmes", "abrir filmes", "abrir séries", "abrir cinema", "abrir os filmes", "abrir o cinema")
 
@@ -250,7 +310,8 @@ _frases("modo_jogo", "modo jogo", "vamos jogar", "bora jogar", "hora de jogar", 
 _frases("modo_cinema", "modo cinema", "modo filme", "hora do filme", "vamos ver um filme", "bora ver um filme",
         "quero ver um filme", "ativar o modo cinema")
 _frases("sair", "tô saindo", "estou saindo", "vou sair", "já volto", "fui", "tchau", "até mais", "até logo",
-        "tô indo", "vou ali")
+        "tô indo", "vou ali", "volto já", "volto logo", "já já eu volto", "vou ali e já volto", "vou ali já volto")
+# Medido e tirado: "vou dar uma saída" (o Vosk ouvia "voltar uma saída": voltava a música).
 _frases("voltei", "voltei", "cheguei", "já voltei", "estou de volta", "tô de volta", "já cheguei")
 _frases("resumo", "bom dia", f"bom dia {WAKE}", "resumo do dia", "me dá o resumo do dia", arg="dia")
 _frases("resumo", "boa tarde", f"boa tarde {WAKE}", arg="tarde")
@@ -331,13 +392,13 @@ def interpretar(palavras, playlists):
         _NORMAIS.update({normalizar(c): i for c, i in COMANDOS.items()})
     frase = " ".join(palavras)
     chave = tuple(playlists)
-    if _TOCAR.get("de") != chave:  # "toca a principal", "solta minha principal"... de cada playlist
+    if _TOCAR_DE[0] != chave:  # "toca a principal", "solta minha principal"... de cada playlist
         _TOCAR.clear()
         _TOCAR.update({normalizar(f): ("tocar", nome) for nome in playlists for f in frases_da_playlist(nome)})
         _CURTAS.clear()
         for f, intencao in list(_NORMAIS.items()) + list(_TOCAR.items()):
             _CURTAS.setdefault(curta(f), set()).add(intencao)
-        _TOCAR["de"] = chave
+        _TOCAR_DE[0] = chave
     if frase in _NORMAIS or frase in _TOCAR:
         return _NORMAIS.get(frase) or _TOCAR.get(frase)
     if frase in ("o", "a", "de"):
@@ -357,6 +418,8 @@ def curta(frase):
 
 
 _TOCAR = {}
+_TOCAR_DE = [None]  # de quais playlists o _TOCAR foi montado. Ficava DENTRO do _TOCAR, na chave "de": aí um "de"
+                    # solto virava o comando ('principal',) e os emendados quebravam ("pausar e de")
 _CURTAS = {}
 
 
@@ -544,5 +607,8 @@ def montar_gramatica(modelo, playlists):
     comandos = [c for c in comandos if conhece(c)]
     respostas = [r for r in SIM + NAO if conhece(r)]
     conectores = [c for c in CONECTORES if conhece(c)]
+    for c in CONECTORES:
+        if c not in conectores:
+            print(f"⚠ o modelo não conhece alguma palavra do conector '{c}': ele ficou de fora")
     frases = wakes + comandos + respostas + [f"{w} {c}" for w in wakes for c in comandos + respostas] + conectores
     return list(dict.fromkeys(frases)) + ["[unk]"]

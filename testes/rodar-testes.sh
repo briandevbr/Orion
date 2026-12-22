@@ -17,7 +17,7 @@ cp "$AQUI"/falsos/bin/* "$FAKES/bin/"
 chmod +x "$FAKES"/bin/*
 # PATH fechado: só os programas falsos e estes básicos de verdade. O resto (Minecraft, Spotify,
 # wl-paste, ddcutil, pactl...) não existe pros testes, mesmo que esteja instalado no seu PC.
-for p in bash sh env cat basename dirname mkdir find wc cp sleep date head tail grep sed tr cut sort git; do
+for p in bash sh env cat basename dirname mkdir find wc cp sleep date head tail grep sed tr cut sort git node; do
     real=$(type -P "$p") && ln -s "$real" "$FAKES/basicos/$p"
 done
 export ORION_FAKES="$FAKES" XDG_RUNTIME_DIR="$FAKES" HOME="$FAKES/home" \

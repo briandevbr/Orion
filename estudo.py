@@ -10,6 +10,7 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
 import time
 from datetime import date
 
@@ -17,7 +18,8 @@ import musica
 import sistema
 from ajustes import (CODE_CMD, DOTFILES, LIMITE_LEITURA, NOME, PALAVRAS, PASTA, PASTA_PROJETOS, PLAYLIST_ESTUDO,
                      POMODORO_FOCO, POMODORO_PAUSA, POMODORO_PAUSA_LONGA, PORTA_SERVIDOR, PROJETOS, SITE_ESTUDO,
-                     SITE_NOTION)
+                     SITE_NOTION, TRILHAS)
+from contador import Temporizador
 from relogio import extenso
 from voz import apitar, falar, falar_ingles, ler
 
@@ -56,75 +58,133 @@ def abrir_vscode(pasta=None):
 
 
 # ------------------------------ MODO ESTUDO ------------------------------
-def modo_estudo(dry_run):
-    """Estende as telas, abre o Notion e o freeCodeCamp e toca a PLAYLIST_ESTUDO. Sem VS Code."""
-    falar("Modo estudo, Senhor. Estendendo as telas, abrindo o Notion, o freeCodeCamp e um lo-fi.")
-    sistema.mudar_telas("estender", dry_run, falando=False)
-    sistema.abrir_site(SITE_NOTION, None)
-    sistema.abrir_site(SITE_ESTUDO, None)
+def modo_estudo(dry_run, trilha=None):
+    """Estende as telas, abre o Notion e o freeCodeCamp e toca a PLAYLIST_ESTUDO. Sem VS Code.
+    trilha = uma chave do TRILHAS ("java"): o freeCodeCamp abre direto nela."""
+    def preparar():  # telas e sites ENQUANTO ele fala (antes: só depois da fala, uns 5 s parado)
+        sistema.mudar_telas("estender", dry_run, falando=False)
+        sistema.abrir_site(SITE_NOTION, None)
+        sistema.abrir_site(TRILHAS[trilha]["url"] if trilha in TRILHAS else SITE_ESTUDO, None)
+    acoes = threading.Thread(target=preparar, name="modo-estudo", daemon=True)
+    acoes.start()
+    if trilha in TRILHAS:
+        falar(f"Modo estudo de {TRILHAS[trilha]['nome']}, Senhor. Estendendo as telas, abrindo o Notion, "
+              "a trilha no freeCodeCamp e um lo-fi.")
+    else:
+        falar("Modo estudo, Senhor. Estendendo as telas, abrindo o Notion, o freeCodeCamp e um lo-fi.")
+    acoes.join(timeout=90)  # o script de telas tem prazo de 60 s
     musica.tocar({"nome": "lo-fi de estudo", "uri": PLAYLIST_ESTUDO})  # sempre esta, nunca a do playlists.json
     falar(f"Bons estudos, Senhor. Se quiser foco cronometrado, diga {NOME}, pomodoro.")
 
 
 # ------------------------------- POMODORO -------------------------------
 class Pomodoro:
-    """25 min de foco, 5 de pausa (15 depois de 4 focos), falando cada troca. Usa o relógio do Orion."""
+    """25 min de foco, 5 de pausa (15 depois de 4 focos), falando cada troca. Cada fase é um Temporizador
+    (contador.py): o pausar, o continuar, a janela e a suspensão são os mesmos do contador."""
 
-    def __init__(self, relogio):
+    def __init__(self, relogio, janelas=None):
         self.relogio = relogio
-        self.fase = None      # None, "foco" ou "pausa"
-        self.focos = 0        # focos começados
-        self.fim = 0.0
+        self.janelas = janelas    # Janelas do contador.py (None = sem janela)
+        self.fase = None          # None, "foco" ou "pausa"
+        self.focos = 0            # qual foco da volta de 4 ("FOCO 2 de 4")
+        self.feitos = 0           # focos terminados
+        self.tempo = None         # o Temporizador da fase atual
+        self.janela = None
 
-    def _marcar(self, minutos, funcao):
-        self.fim = self.relogio.agora() + minutos * 60
-        self.relogio.marcar("pomodoro", self.fim, funcao)
+    def _comecar(self, fase, minutos, ao_acabar):
+        self._fechar_janela()
+        self.fase = fase
+        self.tempo = Temporizador(self.relogio, "pomodoro", minutos * 60, ao_acabar)
+        if self.janelas:
+            tempo = self.tempo
+            self.janela = self.janelas.abrir("POMODORO", tempo, lambda: self._linhas(tempo),
+                                             lambda: self._fechado_na_janela(tempo))
+
+    def _linhas(self, tempo):
+        cima = f"FOCO {self.focos} de 4" if self.fase == "foco" else "PAUSA"
+        if tempo.estado == "pausado":
+            return cima, "PAUSADO · Continuar retoma"
+        return cima, "rodando · Cancelar encerra"
+
+    def _fechar_janela(self):
+        janela, self.janela = self.janela, None
+        if janela:
+            janela.fechar()
 
     def iniciar(self):
         if self.fase:
             falar(f"O pomodoro já está rodando, Senhor. {self.falta()}")
             return
-        self.focos = 0
+        self.focos = self.feitos = 0
         self._foco(primeiro=True)
 
-    def _foco(self, primeiro=False):
-        self.fase = "foco"
-        self.focos += 1
-        self._marcar(POMODORO_FOCO, self._fim_do_foco)
+    def _foco(self, tempo=None, dormiu=False, primeiro=False):
+        self.focos = self.focos % 4 + 1 if not primeiro else 1
+        self._comecar("foco", POMODORO_FOCO, self._fim_do_foco)
         print(f"🍅 foco {self.focos}: {POMODORO_FOCO} min")
         if primeiro:
             falar(f"Pomodoro iniciado, Senhor. {quantos(POMODORO_FOCO, 'minuto', 'minutos').capitalize()} de foco. "
                   "Bom trabalho.")
         else:
             apitar()
-            falar(f"A pausa acabou, Senhor. Mais {quantos(POMODORO_FOCO, 'minuto', 'minutos')} de foco.")
+            sono = "Passou enquanto o computador dormia. " if dormiu else ""
+            falar(f"A pausa acabou, Senhor. {sono}Mais {quantos(POMODORO_FOCO, 'minuto', 'minutos')} de foco.")
 
-    def _fim_do_foco(self):
+    def _fim_do_foco(self, tempo=None, dormiu=False):
         longa = self.focos % 4 == 0
         minutos = POMODORO_PAUSA_LONGA if longa else POMODORO_PAUSA
-        self.fase = "pausa"
-        self._marcar(minutos, self._foco)
+        self.feitos += 1
+        self._comecar("pausa", minutos, self._foco)
         print(f"☕ pausa: {minutos} min")
         apitar()
-        extra = f"Você completou {quantos(self.focos, 'foco', 'focos')}. " if longa else ""
-        falar(f"Fim do foco, Senhor. {extra}{quantos(minutos, 'minuto', 'minutos').capitalize()} de pausa. "
+        extra = f"Você completou {quantos(self.feitos, 'foco', 'focos')}. " if longa else ""
+        sono = "Passou enquanto o computador dormia. " if dormiu else ""
+        falar(f"Fim do foco, Senhor. {sono}{extra}{quantos(minutos, 'minuto', 'minutos').capitalize()} de pausa. "
               "Levanta, bebe água.")
 
     def parar(self):
         if not self.fase:
             falar("Senhor, não tem pomodoro rodando.")
             return
-        feitos = self.focos - (1 if self.fase == "foco" else 0)
-        self.relogio.cancelar("pomodoro")
+        self.tempo.cancelar()
+        self._fechar_janela()
         self.fase = None
-        falar(f"Pomodoro encerrado, Senhor. Você completou {quantos(feitos, 'foco', 'focos')}.")
+        falar(f"Pomodoro encerrado, Senhor. Você completou {quantos(self.feitos, 'foco', 'focos')}.")
+
+    def pausar(self):
+        if not self.fase:
+            falar("Senhor, não tem pomodoro rodando.")
+        elif not self.tempo.pausar():
+            falar("O pomodoro já está pausado, Senhor.")
+        else:
+            falar(f"Pomodoro pausado, Senhor. {self._resto()}.")
+
+    def continuar(self):
+        if not self.fase:
+            falar("Senhor, não tem pomodoro rodando.")
+        elif not self.tempo.continuar():
+            falar("O pomodoro não está pausado, Senhor.")
+        else:
+            falar(f"Continuando o pomodoro, Senhor. {self._resto()}.")
+
+    def _fechado_na_janela(self, tempo):
+        """Você fechou a janela (thread da janela): encerra, e o Orion avisa quando estiver livre."""
+        if tempo is self.tempo and tempo.cancelar():
+            self.fase = None
+            self.janela = None
+            self.relogio.avisar(f"Pomodoro encerrado, Senhor. A janela foi fechada. "
+                                f"Você completou {quantos(self.feitos, 'foco', 'focos')}.")
+
+    def _resto(self):
+        """'Faltam treze minutos de foco' (arredondado pra cima)."""
+        minutos = max(1, math.ceil(self.tempo.falta() / 60))
+        return f"{'Falta' if minutos == 1 else 'Faltam'} {quantos(minutos, 'minuto', 'minutos')} de {self.fase}"
 
     def falta(self):
         if not self.fase:
             return "Não tem pomodoro rodando, Senhor."
-        minutos = max(1, math.ceil((self.fim - self.relogio.agora()) / 60))
-        verbo = "Falta" if minutos == 1 else "Faltam"
-        return f"{verbo} {quantos(minutos, 'minuto', 'minutos')} de {self.fase}, Senhor."
+        pausado = " Ele está pausado." if self.tempo.estado == "pausado" else ""
+        return f"{self._resto()}, Senhor.{pausado}"
 
     def quanto_falta(self):
         falar(self.falta())

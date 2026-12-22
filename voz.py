@@ -4,16 +4,20 @@ Sem a Kokoro, usa o espeak-ng; sem ele, o spd-say. Sem nada, só mostra no termi
 """
 
 import contextlib
+import hashlib
 import math
 import os
 import re
 import shutil
 import struct
 import subprocess
+import threading
 import time
 import wave
 
-from ajustes import KOKORO, TAXA, VELOCIDADE_KOKORO, VELOCIDADE_VOZ, VOZ, VOZ_KOKORO, VOZ_KOKORO_INGLES
+import tempos
+from ajustes import (CACHE_ATE, CACHE_FALAS, KOKORO, TAXA, VELOCIDADE_KOKORO, VELOCIDADE_VOZ, VOZ, VOZ_KOKORO,
+                     VOZ_KOKORO_INGLES)
 
 
 def _tocador():
@@ -53,23 +57,107 @@ def vozes_do_orion():
     return vozes
 
 
-_kokoro = None  # o modelo de voz da Kokoro: carregado na 1ª fala (False = não tem)
+_trava_fala = threading.RLock()  # uma fala de cada vez (o contador e o modo estudo falam de outra thread)
+_kokoro = None  # o modelo de voz da Kokoro: carregado uma vez só (False = não tem)
+_trava_kokoro = threading.Lock()  # carregar e gerar: uma thread de cada vez (o contador fala da thread dele)
 
 
 def voz_kokoro():
     """A voz neural da Kokoro, carregada uma vez só. None se não estiver instalada."""
     global _kokoro
-    if _kokoro is None:
-        _kokoro = False
-        modelo = os.path.join(KOKORO, "kokoro-v1.0.int8.onnx")
-        vozes = os.path.join(KOKORO, "voices-v1.0.bin")
-        if VOZ_KOKORO and os.path.exists(modelo) and os.path.exists(vozes):
-            try:
-                from kokoro_onnx import Kokoro
-                _kokoro = Kokoro(modelo, vozes)
-            except Exception as e:  # sem a biblioteca ou arquivo com defeito: fica a voz de antes
-                print(f"⚠ não consegui carregar a voz Kokoro ({e}): usando o espeak-ng")
+    with _trava_kokoro:
+        if _kokoro is None:
+            _kokoro = False
+            modelo = os.path.join(KOKORO, "kokoro-v1.0.int8.onnx")
+            vozes = os.path.join(KOKORO, "voices-v1.0.bin")
+            if VOZ_KOKORO and os.path.exists(modelo) and os.path.exists(vozes):
+                try:
+                    from kokoro_onnx import Kokoro
+                    _kokoro = Kokoro(modelo, vozes)
+                except Exception as e:  # sem a biblioteca ou arquivo com defeito: fica a voz de antes
+                    print(f"⚠ não consegui carregar a voz Kokoro ({e}): usando o espeak-ng")
     return _kokoro or None
+
+
+def carregar_cedo():
+    """Carrega a Kokoro numa thread enquanto o Vosk carrega: o 'Orion pronto' sai antes."""
+    t = threading.Thread(target=voz_kokoro, name="carregar-kokoro", daemon=True)
+    t.start()
+    return t
+
+
+# ------------- falas guardadas (CACHE_FALAS): a mesma frase não é gerada de novo -------------
+def pasta_do_cache():
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "orion", "falas")
+
+
+def _guardado(texto, voz, lingua, velocidade):
+    """O WAV guardado desta frase (existindo ou não). None se a frase não entra no cache."""
+    if CACHE_FALAS <= 0 or len(texto) > CACHE_ATE:
+        return None
+    chave = hashlib.sha1(f"{voz}|{lingua}|{velocidade}|{texto}".encode()).hexdigest()
+    return os.path.join(pasta_do_cache(), f"{chave}.wav")
+
+
+def _limpar_cache():
+    """Deixa só as CACHE_FALAS frases usadas mais recentemente."""
+    pasta = pasta_do_cache()
+    try:
+        nomes = [os.path.join(pasta, n) for n in os.listdir(pasta) if n.endswith(".wav")]
+        if len(nomes) <= CACHE_FALAS:
+            return
+        nomes.sort(key=os.path.getmtime)
+        for velho in nomes[:len(nomes) - CACHE_FALAS]:
+            os.remove(velho)
+    except OSError:
+        pass
+
+
+def _duracao(caminho):
+    with wave.open(caminho, "rb") as w:
+        return w.getnframes() / w.getframerate()
+
+
+def _gravar_wav(caminho, audio, taxa):
+    """Grava em .tmp e troca de nome: nunca fica um WAV pela metade (nem no cache)."""
+    temporario = f"{caminho}.{threading.get_ident()}.tmp"
+    with wave.open(temporario, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(taxa)
+        w.writeframes((audio.clip(-1, 1) * 32767).astype("<i2").tobytes())
+    os.replace(temporario, caminho)
+
+
+def gerar(texto, caminho, voz=VOZ_KOKORO, lingua="pt-br", velocidade=VELOCIDADE_KOKORO):
+    """O WAV desta frase: do cache se já foi falada, senão a Kokoro gera (e guarda). (arquivo, segundos)."""
+    guardado = _guardado(texto, voz, lingua, velocidade)
+    if guardado and os.path.exists(guardado):
+        try:
+            os.utime(guardado)  # usada agora: fica no cache
+            return guardado, _duracao(guardado)
+        except (OSError, EOFError, wave.Error):
+            pass  # arquivo estragado: gera de novo
+    kokoro = voz_kokoro()
+    with _trava_kokoro:
+        audio, taxa = kokoro.create(texto, voice=voz, speed=velocidade, lang=lingua)
+    if guardado:
+        try:
+            os.makedirs(os.path.dirname(guardado), exist_ok=True)
+            _gravar_wav(guardado, audio, taxa)
+            _limpar_cache()
+            return guardado, len(audio) / taxa
+        except OSError:
+            pass  # sem espaço ou sem permissão: fala do arquivo temporário mesmo
+    _gravar_wav(caminho, audio, taxa)
+    return caminho, len(audio) / taxa
+
+
+def frases_da_fala(texto):
+    """Corta a fala nas frases ("Modo estudo, Senhor. Estendendo as telas..."): a 1ª sai enquanto a Kokoro gera
+    a próxima."""
+    return [f for f in re.split(r"(?<=[.!?])\s+", texto.strip()) if f] or [texto]
 
 
 # ------------- interromper: "chega", "já entendi"... ENQUANTO ele fala -------------
@@ -91,6 +179,7 @@ def _tocar(tocador, caminho, segundos):
         proc = subprocess.Popen([tocador, caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return
+    tempos.marcar("fala_inicio")
     prazo = time.monotonic() + segundos + 15
     if escuta:
         escuta.inicio()
@@ -107,25 +196,44 @@ def _tocar(tocador, caminho, segundos):
             proc.wait(timeout=2)
         except subprocess.TimeoutExpired:
             proc.kill()
+    tempos.marcar("fala_fim")
 
 
 def falar_kokoro(texto, caminho, tocador, voz=VOZ_KOKORO, lingua="pt-br", velocidade=VELOCIDADE_KOKORO):
-    """Fala com a Kokoro: gera o áudio, grava num WAV de 16 bits e toca. False se não deu."""
-    kokoro = voz_kokoro()
-    if not kokoro:
+    """Fala com a Kokoro, uma frase de cada vez: enquanto uma toca, a próxima já está sendo gerada.
+    False se não deu nada (aí sai pelo espeak-ng). Se a Kokoro falhar no meio, o resto fica calado."""
+    if not voz_kokoro():
         return False
+    frases = frases_da_fala(texto)
+    base, ext = os.path.splitext(caminho)
+    arquivos = [f"{base}-{i % 2}{ext}" for i in range(len(frases))]  # 2 arquivos: um toca, o outro é gerado
+    falou = False
     try:
-        audio, taxa = kokoro.create(texto, voice=voz, speed=velocidade, lang=lingua)
-        with wave.open(caminho, "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(taxa)
-            w.writeframes((audio.clip(-1, 1) * 32767).astype("<i2").tobytes())
-        _tocar(tocador, caminho, len(audio) / taxa)
+        atual = gerar(frases[0], arquivos[0], voz, lingua, velocidade)
+        for i in range(len(frases)):
+            proxima, seguinte = None, {}
+            if i + 1 < len(frases):
+                def gerar_seguinte(n=i + 1):
+                    try:
+                        seguinte["wav"] = gerar(frases[n], arquivos[n], voz, lingua, velocidade)
+                    except Exception as e:  # noqa: BLE001 (a falha aparece abaixo, na thread de quem fala)
+                        seguinte["erro"] = e
+                proxima = threading.Thread(target=gerar_seguinte, name="gerar-fala", daemon=True)
+                proxima.start()
+            _tocar(tocador, *atual)
+            falou = True
+            if proxima is None:
+                break
+            proxima.join()
+            if _calado:  # você mandou parar: o resto não sai
+                break
+            if "erro" in seguinte:
+                raise seguinte["erro"]
+            atual = seguinte["wav"]
         return True
     except Exception as e:  # qualquer falha da Kokoro: a fala sai pelo espeak-ng
-        print(f"⚠ a voz Kokoro falhou ({e}): usando o espeak-ng")
-        return False
+        print(f"⚠ a voz Kokoro falhou ({e})" + ("" if falou else ": usando o espeak-ng"))
+        return falou
 
 
 def _falar_espeak(texto, caminho, tocador, vozes, velocidade):
@@ -255,8 +363,35 @@ def falar(texto, lembrar_fala=True, agora=False):
         _dizer(texto)
 
 
+_sem_feedback = threading.local()  # .ligado = True durante uma ação do SEM_FEEDBACK (só nesta thread)
+
+
+@contextlib.contextmanager
+def sem_feedback(ligado=True):
+    """Durante uma ação da lista SEM_FEEDBACK do ajustes.py: o feito() fica calado; erro (falar) continua saindo."""
+    antes = getattr(_sem_feedback, "ligado", False)
+    _sem_feedback.ligado = ligado
+    try:
+        yield
+    finally:
+        _sem_feedback.ligado = antes
+
+
+def feito(texto, **kw):
+    """Fala que deu certo ("Música pausada, Senhor."). Calada nas ações do SEM_FEEDBACK."""
+    if getattr(_sem_feedback, "ligado", False):
+        print(f"🤐 {texto}")
+        return
+    falar(texto, **kw)
+
+
 def _dizer(texto):
-    """Só a parte do som: Kokoro -> espeak-ng -> spd-say -> bipe."""
+    """Só a parte do som: Kokoro -> espeak-ng -> spd-say -> bipe. Uma fala de cada vez, nunca duas juntas."""
+    with _trava_fala:
+        _dizer_ja(texto)
+
+
+def _dizer_ja(texto):
     tocador = _tocador()
     caminho = _arquivo("orion-fala.wav")
     if tocador and falar_kokoro(texto, caminho, tocador):
@@ -283,6 +418,11 @@ def falar_ingles(texto, devagar=False):
 
 
 def _dizer_ingles(texto, devagar=False):
+    with _trava_fala:
+        _dizer_ingles_ja(texto, devagar)
+
+
+def _dizer_ingles_ja(texto, devagar=False):
     tocador = _tocador()
     caminho = _arquivo("orion-fala.wav")
     if tocador and falar_kokoro(texto, caminho, tocador, voz=VOZ_KOKORO_INGLES, lingua="en-us",

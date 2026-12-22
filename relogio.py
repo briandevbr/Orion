@@ -10,6 +10,7 @@ import json
 import os
 import queue
 import re
+import threading
 import time
 from datetime import datetime, timedelta
 
@@ -99,31 +100,44 @@ def proximo_horario(hora, minuto, periodo, agora):
 
 
 class Relogio:
-    """Coisas com hora marcada e avisos vindos de outras threads (ex.: 'a faxina terminou')."""
+    """Coisas com hora marcada e avisos vindos de outras threads (ex.: 'a faxina terminou').
+    marcar/cancelar podem vir da thread da janela do contador (o botão Cancelar): passam por um lock."""
 
-    def __init__(self, agora=time.time, arquivo=ESTADO):
+    def __init__(self, agora=time.time, arquivo=ESTADO, monotonico=None):
         self.agora = agora           # dá pra trocar nos testes
+        # O monotônico para enquanto o computador dorme; o de parede, não. Com relógio falso (testes) e sem
+        # monotônico, os dois andam juntos: nunca "dormiu".
+        self.monotonico = monotonico or (time.monotonic if agora is time.time else agora)
         self.arquivo = arquivo
         self.marcados = {}           # nome -> (quando, função)
+        self._trava = threading.Lock()
         self.avisos = queue.Queue()  # textos pra falar quando o Orion estiver livre
 
     def agora_dt(self):
         return datetime.fromtimestamp(self.agora())
 
+    def desvio(self):
+        """Relógio de parede - monotônico. Cresce quando o computador dorme (suspensão)."""
+        return self.agora() - self.monotonico()
+
     def marcar(self, nome, quando, funcao):
-        self.marcados[nome] = (quando, funcao)
+        with self._trava:
+            self.marcados[nome] = (quando, funcao)
 
     def cancelar(self, nome):
-        return self.marcados.pop(nome, None) is not None
+        with self._trava:
+            return self.marcados.pop(nome, None) is not None
 
     def quando(self, nome):
-        return self.marcados[nome][0] if nome in self.marcados else None
+        with self._trava:
+            return self.marcados[nome][0] if nome in self.marcados else None
 
     def vencidos(self):
         """Tira da lista e devolve as funções cuja hora chegou (a mais antiga primeiro)."""
         agora = self.agora()
-        prontos = sorted((q, n) for n, (q, _) in self.marcados.items() if q <= agora)
-        return [self.marcados.pop(n)[1] for _, n in prontos]
+        with self._trava:
+            prontos = sorted((q, n) for n, (q, _) in self.marcados.items() if q <= agora)
+            return [self.marcados.pop(n)[1] for _, n in prontos]
 
     def avisar(self, texto):
         """Pode ser chamado de outra thread."""

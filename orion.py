@@ -10,19 +10,21 @@ Fale sempre "Orion" antes do comando:
   "Orion, volume trinta"          -> 30% ("aumentar o volume", "diminuir o volume", "mudo", "voltar o som")
   "Orion, me acorda às seis"      -> despertador com playlist ("às sete e meia da manhã", "soneca",
                                      "cancelar despertador", "quando é o despertador")
-  "Orion, desligar o computador"  -> pergunta "Confirma?" e espera "sim" ou "não" (10 s).
-                                     No "sim", abre a barra DESLIGANDO do Super+End (dotfiles)
-  "Orion, reiniciar"              -> igual: pergunta, e no "sim" abre a mesma barra com systemctl reboot
+  "Orion, desligar o computador"  -> sem "sim" (SEM_CONFIRMAR), só com tudo bem ouvido: abre a barra
+                                     DESLIGANDO do Super+End (dotfiles), que dá pra cancelar
+  "Orion, reiniciar"              -> igual, na mesma barra com systemctl reboot
   "Orion, bloquear"               -> tranca a tela na hora
-  "Orion, suspender"              -> pergunta, e no "sim" pausa a música e suspende
+  "Orion, suspender"              -> sem "sim": pausa a música e suspende
   "Orion, espelhar tela"          -> telas, pelo mesmo script do Super+P (dotfiles).
   "Orion, estender tela"             Também vale "espelhar as telas" e "estender as telas"
   "Orion, só notebook"
   "Orion, só monitor"
   "Orion, abrir filmes"           -> abre o Gocine no navegador ("abrir séries" e "abrir cinema" também)
   "Orion, modo estudo"            -> estende as telas, Notion + freeCodeCamp + lo-fi ("hora de estudar")
-  "Orion, pomodoro"               -> 25 min de foco e 5 de pausa, falando cada troca ("quanto falta",
-                                     "parar pomodoro")
+  "Orion, pomodoro"               -> 25 min de foco e 5 de pausa, falando cada troca, com janela ("quanto
+                                     falta", "pausar o pomodoro", "parar pomodoro")
+  "Orion, conta vinte minutos"    -> contador com janela ("conta trinta segundos", "me avisa em dez minutos",
+                                     "pausar o contador", "cancelar o contador", "quanto falta no contador")
   "Orion, abrir organize me"      -> VS Code na pasta + servidor local + navegador (PROJETOS no ajustes.py)
   "Orion, status dos projetos"    -> arquivos mudados e commits pra enviar (só LÊ o git, nunca muda nada)
   "Orion, lê em inglês"           -> lê o texto copiado (Ctrl+C) com voz em inglês ("lê em inglês devagar",
@@ -38,20 +40,21 @@ Fale sempre "Orion" antes do comando:
   "Orion, modo jogo"              -> pergunta, e no "sim" fecha o VS Code e o Chrome e abre o Minecraft
                                      ("vamos jogar"; "abrir maine craft" só abre o jogo)
   "Orion, modo cinema"            -> pausa a música, deixa só o monitor e abre o Gocine ("hora do filme")
-  "Orion, tô saindo"              -> pausa a música e tranca a tela ("fui", "tchau"). "Orion, voltei" diz
-                                     quanto tempo você ficou fora e solta a música de novo
+  "Orion, já volto"               -> sem "sim": pausa a música, tranca a tela e suspende ("tô saindo", "fui").
+                                     "Orion, voltei" diz quanto tempo você ficou fora e solta a música de novo
   "Orion, bom dia"                -> hora, data, clima (wttr.in) e a sua agenda (agenda.json). "Boa noite",
                                      de noite: o resumo de amanhã e o despertador. Também: "que horas são",
                                      "que dia é hoje", "previsão do tempo", "vai chover", "agenda"
   "Orion, abre o YouTube"         -> sites e apps da lista fixa (SITES e APPS no ajustes.py): "entra no
                                      instagram", "vai no zape", "abre o terminal", "abre o gravador" (OBS)
+  "Orion, fecha o YouTube"        -> fecha só as abas daquele site (extensão do Chrome) ou aquele app
   "Orion, pausa e abre o YouTube" -> vários comandos numa fala só ("e", "depois", "em seguida"...)
   "Orion, onde eu parei?"         -> o projeto mexido por último: abre no VS Code e lê o último commit
   "Orion, modo ditado"            -> o que você fala é digitado onde está o cursor ("parar ditado" sai)
   "Orion, como se diz bom dia em inglês?" -> tradução offline, falada em português e em inglês
   "Orion, testa a internet"       -> download, upload e ping (speedtest-cli)
   "Orion, atualiza o sistema"     -> pergunta, e no "sim" roda o upgrade do dotfiles num terminal
-  "Orion, fecha tudo"             -> pergunta, e no "sim" fecha com calma os apps do FECHAR_TUDO
+  "Orion, fecha tudo"             -> sem "sim": fecha com calma os apps do FECHAR_TUDO
   "Orion, grava a tela"           -> grava a tela na pasta Vídeos ("para de gravar" salva)
   Enquanto ele fala, "chega", "já entendi", "tá bom"... calam a voz (sem "Orion"; a ação continua).
   "Orion, ajuda"                  -> o que ele sabe fazer (e a lista completa no terminal)
@@ -88,8 +91,10 @@ Uso:
 """
 
 import argparse
+import array
 import fcntl
 import json
+import math
 import os
 import queue
 import shutil
@@ -103,6 +108,8 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # os outros arquivos do Orion moram aqui
 
+import abas  # noqa: E402
+import contador  # noqa: E402
 import conversa  # noqa: E402
 import estudo  # noqa: E402
 import musica  # noqa: E402
@@ -110,19 +117,26 @@ import pc  # noqa: E402
 import relogio  # noqa: E402
 import rotina  # noqa: E402
 import sistema  # noqa: E402
+import tempos  # noqa: E402
 import traducao  # noqa: E402
 import voz  # noqa: E402
 from ajustes import (ABAIXAR_MUSICA, APPS, BLOCO, SITES, CONFIANCA_COM_COMANDO, CONFIANCA_DO_COMANDO,  # noqa: E402
                      CONFIANCA_MINIMA, CONFIANCA_PARAR, DITADO_SILENCIO, ESPERA_COMANDO, INTERROMPER, ESPERA_CONFIRMA, ESPERA_CONTINUAR, FATOR_ABAIXAR,
-                     JANELA_NOME_FRACO, LOG, MICROFONE_LIMPO, MODELO, NOME, PLAYLIST_DESPERTADOR, TAXA, USAR_GRAMATICA,
-                     VOLUME_DESPERTADOR)
-from frases import (COMANDOS, PARAR_DITADO, PEDIR_TRADUCAO, WAKE, achar, com_acentos,  # noqa: E402
+                     FORA_DA_JANELA, JANELA_CONTINUACAO, JANELA_NOME_FRACO, LOG, MAX_EMENDADOS, MICROFONE_LIMPO, MODELO, NOME,
+                     PLAYLIST_DESPERTADOR, SEM_CONFIRMAR,
+                     SEM_FEEDBACK, TAXA, TRAVA_SEM_CONFIRMAR, USAR_GRAMATICA, VOLUME_DESPERTADOR, FIM_RAPIDO)
+from frases import (COMANDOS, CONECTORES, PALAVRINHAS, PARAR_DITADO, PEDIR_TRADUCAO, WAKE, achar, com_acentos,  # noqa: E402
                     fim_de_parar, frase_a_traduzir, gramatica_confirmacao, gramatica_parar, montar_gramatica, normalizar,
                     onde_para_o_ditado, pede_parar, resposta, segmentar, sem_o_ingles, separado_por_conectores)
 from voz import apitar, falar  # noqa: E402
 
-# Ações que só rodam depois de um "sim": ação -> (pergunta, o que continua igual se cancelar).
-# Em comandos emendados, só UMA delas por fala (a primeira): as outras ficam de fora, com aviso.
+# Por quanto tempo (s) ele fica de olho num som que sumiu abaixado (aba fechada enquanto ouvia): o PipeWire lembra
+# o volume baixo, e o próximo vídeo do Chrome nascia em 30% pra sempre. Só mexe em som EXATAMENTE no nível abaixado.
+VIGIAR_PRESOS = 3600
+
+# Ações perigosas: ação -> (pergunta, o que continua igual se cancelar, nome falado). Pedem um "sim", menos as do
+# SEM_CONFIRMAR do ajustes.py (essas rodam na hora, com as regras de segurança de lá).
+# Em comandos emendados, só UMA perigosa por fala (a primeira): as outras ficam de fora, com aviso.
 CONFIRMAR = {
     "desligar": ("Desligar o computador. Confirma, Senhor? Diga sim ou não.", "O computador continua ligado.",
                  "desligar"),
@@ -140,6 +154,44 @@ CONFIRMAR = {
                     "Nada foi fechado.", "o fecha tudo"),
 }
 
+
+
+def nome_da_perigosa(acao):
+    return CONFIRMAR[acao][2] if acao in CONFIRMAR else acao.replace("_", " ")
+
+
+def confianca_das_partes(partes, confs):
+    """A menor confiança das palavras de cada parte do segmentar() (as partes cobrem a fala, na ordem)."""
+    saida, i = [], 0
+    for parte in partes:
+        n = len(parte[-1])
+        saida.append(min(confs[i:i + n], default=1.0))
+        i += n
+    return saida
+
+
+def contador_duvidoso(partes):
+    """'Conta vinte semanas': palavra desconhecida colada no tempo pode ser outra unidade. Na dúvida, o contador
+    não roda: o tempo e a palavra viram um trecho só que ele não entendeu."""
+    saida, pular = [], False
+    for parte, seguinte in zip(partes, partes[1:] + [None]):
+        if pular:
+            pular = False
+        elif parte[0] == "comando" and parte[1][0] == "contador" and seguinte and seguinte[0] == "?":
+            saida.append(("?", list(parte[2]) + list(seguinte[1])))
+            pular = True
+        else:
+            saida.append(parte)
+    return saida
+
+
+def tirar_acoes_desconhecidas(acoes):
+    """SEM_CONFIRMAR, SEM_FEEDBACK e FORA_DA_JANELA do ajustes.py: ação que não existe sai da lista, com aviso."""
+    for nome, lista in (("SEM_CONFIRMAR", SEM_CONFIRMAR), ("SEM_FEEDBACK", SEM_FEEDBACK),
+                        ("FORA_DA_JANELA", FORA_DA_JANELA)):
+        for acao in [a for a in lista if a not in acoes]:
+            print(f"⚠ ajustes.py: {nome} tem '{acao}', que não é uma ação do {NOME}: ficou de fora")
+            lista.remove(acao)
 
 
 def ler_resultado(js):
@@ -176,12 +228,19 @@ class Orion:
         self.t = 0.0                      # tempo de áudio já ouvido (s)
         self.falas = self.ativacoes = 0
         self.abaixados = []               # sons abaixados enquanto ele ouve (ver ABAIXAR_MUSICA)
+        self.presos, self.presos_ate, self.presos_visto = [], 0.0, 0.0  # som que sumiu abaixado (ver som_de_volta)
         self.abaixou_em = 0.0
         self.relogio = relogio.Relogio(agora)  # despertador, pomodoro e avisos (hora de verdade)
         self.despertou_em = None          # quando o despertador tocou (pra soneca)
-        self.pomodoro = estudo.Pomodoro(self.relogio)
-        self.ausencia = rotina.Ausencia(self.relogio)
+        self.janelas = contador.Janelas()  # as janelas do contador e do pomodoro (fecham todas quando ele sai)
+        self.pomodoro = estudo.Pomodoro(self.relogio, self.janelas)
+        self.contadores = contador.Contadores(self.relogio, self.janelas)
+        self.ausencia = rotina.Ausencia(self.relogio, self.motivo_pra_nao_suspender)
         self.palavras = estudo.Palavras(hoje=lambda: self.relogio.agora_dt().date())
+        self.trava = {}                   # ação do SEM_CONFIRMAR -> até quando pedir de novo é ignorado (self.t)
+        self.continua_ate = None          # janela de continuação aberta até aqui (self.t); None = fechada
+        self.comecou_em = None            # quando a fala atual começou (o rodar() calcula; None = self.t)
+        tirar_acoes_desconhecidas(self.acoes())
 
     def limpar_audio(self):
         self.fala_audio.clear()
@@ -248,9 +307,17 @@ class Orion:
             "parar_servidor": lambda arg: estudo.parar_servidor(),
             "pomodoro": lambda arg: self.pomodoro.iniciar(),
             "parar_pomodoro": lambda arg: self.pomodoro.parar(),
-            "quanto_falta": lambda arg: self.pomodoro.quanto_falta(),
-            "modo_estudo": lambda arg: estudo.modo_estudo(self.dry_run),
+            "quanto_falta": lambda arg: self.quanto_falta(),
+            "pausar_pomodoro": lambda arg: self.pomodoro.pausar(),
+            "continuar_pomodoro": lambda arg: self.pomodoro.continuar(),
+            "contador": lambda arg: self.contadores.iniciar(arg),
+            "pausar_contador": lambda arg: self.contadores.pausar(arg),
+            "continuar_contador": lambda arg: self.contadores.continuar(arg),
+            "cancelar_contador": lambda arg: self.contadores.cancelar(arg),
+            "quanto_falta_contador": lambda arg: self.contadores.quanto_falta(arg),
+            "modo_estudo": lambda arg: estudo.modo_estudo(self.dry_run, arg),
             "abrir": lambda arg: self.abrir(arg),
+            "fechar": lambda arg: self.fechar(arg),
             "onde_parei": lambda arg: estudo.onde_parei(self.relogio.ler_estado().get("ultimo_projeto")),
             "ditado": lambda arg: self.comecar_ditado(),
             "parar_ditado": lambda arg: falar("Senhor, o ditado já está desligado."),
@@ -361,6 +428,26 @@ class Orion:
             achar = {"vscode": estudo.comando_vscode, "spotify": musica.comando_spotify}.get(qual)
             sistema.abrir_app(APPS[qual], achar() if achar else None)
 
+    def fechar(self, qual):
+        """'Orion, fecha o X': o app (pkill -x do APPS) ou as abas do site (SITES), pela extensão do Chrome."""
+        if qual in APPS:
+            rotina.fechar_app(self.dry_run, APPS[qual])
+            return
+        nome, alvo = SITES[qual]["nome"], abas.alvo(SITES[qual]["url"])  # o endereço vem do ajustes, nunca da voz
+        if self.dry_run:
+            print(f"🧪 [dry-run] aqui eu pediria pra extensão fechar as abas de {alvo}  (NÃO executado)")
+            falar(f"Simulação, Senhor. Eu fecharia as abas d{nome}.")
+            return
+        fechadas = abas.fechar_abas([alvo])
+        tempos.marcar("efeito")
+        print(f"🗂 fechar abas de {alvo}: {fechadas}")
+        if fechadas is None:
+            falar("Senhor, não consegui falar com o Chrome. Ele está aberto, com a extensão do Orion?")
+        elif fechadas == 0:
+            falar(f"Não tinha aba d{nome} aberta, Senhor.")
+        else:
+            falar(f"Fechei {'a aba' if fechadas == 1 else f'{relogio.extenso(fechadas, True)} abas'} d{nome}, Senhor.")
+
     def _falar(self, texto, lembrar_fala=True):
         falar(texto, lembrar_fala=lembrar_fala)
         self.limpar_audio()
@@ -374,10 +461,12 @@ class Orion:
             return True
         return itens[0][1] >= CONFIANCA_COM_COMANDO and self._comando_claro(itens[1:])
 
-    def _comando_claro(self, itens):
+    def _comando_claro(self, itens, sem_palavrinhas=False):
         """Um ou mais comandos completos da lista (emendados valem), sem sobra, com cada palavra bem ouvida
-        (CONFIANCA_DO_COMANDO)."""
-        if not itens or min(c for _, c in itens) < CONFIANCA_DO_COMANDO:
+        (CONFIANCA_DO_COMANDO). sem_palavrinhas=True (a janela): artigos e conectores ("o", "a", "e") não contam
+        na confiança: o Vosk dá nota baixa pra eles (medido: "abre o Instagram" passava em 1 de 6, o "o" com 0,6)."""
+        leves = PALAVRINHAS | {normalizar(c) for c in CONECTORES} if sem_palavrinhas else set()
+        if not itens or min([c for p, c in itens if p not in leves] or [0.0]) < CONFIANCA_DO_COMANDO:
             return False
         partes = segmentar([p for p, _ in itens], self.playlists)
         return any(p[0] == "comando" for p in partes) and all(p[0] != "?" for p in partes)
@@ -390,6 +479,26 @@ class Orion:
         fraco = len(itens) == 1 and itens[0][0] == WAKE and CONFIANCA_COM_COMANDO <= itens[0][1] < CONFIANCA_MINIMA
         self.talvez_ate = self.t + JANELA_NOME_FRACO if fraco else None
         return vale
+
+    def _da_janela(self, itens):
+        """Janela de continuação (JANELA_CONTINUACAO): a fala sem "Orion" que COMEÇA logo depois de um comando que
+        rodou vale, se for uma lista de comandos completos, cada palavra bem ouvida. Nunca os do SEM_CONFIRMAR
+        nem perguntas e conversa (FORA_DA_JANELA), e nunca começando com um artigo solto ("a próxima estação")."""
+        inicio = self.comecou_em if self.comecou_em is not None else self.t
+        if self.continua_ate is None or inicio > self.continua_ate or itens[0][0] in (WAKE, "o", "a", "os", "as"):
+            return False
+        if not self._comando_claro(itens, sem_palavrinhas=True):
+            return False
+        fora = [p[1][0] for p in segmentar([p for p, _ in itens], self.playlists)
+                if p[0] == "comando" and (p[1][0] in SEM_CONFIRMAR or p[1][0] in FORA_DA_JANELA)]
+        if fora:
+            print(f"↪ janela de continuação: {fora[0]} só com o '{NOME}' antes (ignorado)")
+            return False
+        return True
+
+    def _abrir_janela(self):
+        """Depois de um comando que rodou (e o Orion parado, nem no ditado nem na tradução)."""
+        self.continua_ate = self.t + JANELA_CONTINUACAO if JANELA_CONTINUACAO > 0 and self.estado == "parado" else None
 
     def ouviu(self, itens):
         palavras = [p for p, _ in itens]
@@ -419,17 +528,21 @@ class Orion:
                 self._falar(f"Cancelado, Senhor. {CONFIRMAR[acao][1]}")
             return
 
-        if self.estado == "esperando":
-            resto = palavras[1:] if palavras[0] == WAKE else palavras
+        if self.estado == "esperando":  # depois de um "Orion" bem ouvido sozinho
+            resto = itens[1:] if palavras[0] == WAKE else itens
             if resto:
                 self.estado = "parado"
-                self.executar(resto)
+                self.executar([p for p, _ in resto], [c for _, c in resto], origem="forte")
             return
 
         # estado "parado": sem "Orion" no começo, ignora em silêncio
         if self._depois_de_nome_fraco(itens):
             print(f"👂 '{NOME}' fraco e, logo depois, um comando claro: {' '.join(palavras)}")
-            self.executar(palavras)
+            self.executar(palavras, [c for _, c in itens], origem="fraco")
+            return
+        if self._da_janela(itens):
+            print(f"↪ janela de continuação: {' '.join(palavras)}")
+            self.executar(palavras, [c for _, c in itens], origem="continuacao")
             return
         if not self._ativa(itens):
             return
@@ -441,29 +554,51 @@ class Orion:
             self.avisar_em = self.t + ESPERA_CONTINUAR  # o "Pode falar" só sai se você não continuar falando
             self.prazo = self.avisar_em + ESPERA_COMANDO
             return
-        self.executar(resto)
+        self.executar(resto, [c for _, c in itens[1:]], origem="forte" if itens[0][1] >= CONFIANCA_MINIMA else "fraco")
 
-    def executar(self, palavras):
+    def executar(self, palavras, confs=None, origem="forte"):
+        """confs = a confiança de cada palavra. origem = como o comando chegou: "forte" ("Orion" bem ouvido),
+        "fraco" ("Orion" fraco + comando claro) ou "continuacao" (a janela de continuação, sem "Orion")."""
+        confs = list(confs) if confs is not None else [1.0] * len(palavras)
+        # o que ele ouviu, com a confiança: sem isto, o log mostra só a ação, e um comando que você não pediu
+        # (ex.: o modo noite baixando o volume) não tinha como ser explicado
+        print(f"👂 ouvi: {' '.join(f'{p}({c:.2f})' for p, c in zip(palavras, confs))}"
+              + (f" [{origem}]" if origem != "forte" else ""))
         voz.nova_resposta()  # o que ele falou antes vira a "resposta anterior" (pro "repete")
-        partes = segmentar(palavras, self.playlists)
+        partes = contador_duvidoso(segmentar(palavras, self.playlists))
         if partes and partes[0][:2] == ("comando", ("traduzir", None)):
             # "Como se diz bom dia em inglês": o resto da fala não está na lista, então ela é ouvida de novo
             # pelo reconhecedor livre (o que vem depois do "como se diz" é só traduzido, nunca executado)
             print(f"🎯 comando: traduzir ({' '.join(palavras)})")
+            tempos.marcar("comando", rotulo="traduzir")
             self.pedir_traducao(self.frase_falada())
             self.limpar_audio()
             return
-        comandos = [p[1] for p in partes if p[0] == "comando"]
+        comandos = [(*p[1], c) for p, c in zip(partes, confianca_das_partes(partes, confs)) if p[0] == "comando"]
         perdidos = [com_acentos(p[1]) for p in partes if p[0] == "?"]
+        tempos.marcar("comando", rotulo=" + ".join(a + (f" {g}" if g is not None else "") for a, g, _ in comandos)
+                      or "não entendi")
+        self.continua_ate = None  # a janela fecha; abre de novo se este comando rodar
         if not comandos or not separado_por_conectores(partes):
             print(f"❓ não entendi: '{' '.join(palavras)}' (nada executado)")
             self._falar("Não entendi, Senhor.", lembrar_fala=False)
             return
+        demais = max(0, len(comandos) - MAX_EMENDADOS)
+        if demais:
+            print(f"✂ {len(comandos)} comandos numa fala: faço os {MAX_EMENDADOS} primeiros (MAX_EMENDADOS)")
+            comandos = comandos[:MAX_EMENDADOS]
         if len(comandos) > 1 or perdidos:
-            self.emendados(comandos, perdidos)
+            self.emendados(comandos, perdidos, origem, demais)
             return
-        acao, arg = comandos[0]
+        acao, arg, conf = comandos[0]
         print(f"🎯 comando: {acao}{f' {arg}' if arg else ''}")
+        if acao in SEM_CONFIRMAR:
+            motivo = self._sem_confirmar_vale(acao, conf, origem)
+            if motivo == "incerto":
+                self._falar("Não tenho certeza, Senhor. Repete?", lembrar_fala=False)
+            elif motivo is None:
+                self._fazer_sem_confirmar(acao, arg)
+            return
         if acao in CONFIRMAR:
             self.estado = "confirmando"
             self.pendente = (acao, arg)
@@ -472,39 +607,73 @@ class Orion:
             return
         self.fazer(acao, arg)
         self.limpar_audio()  # joga fora o áudio acumulado enquanto a ação rodava (ex.: o Spotify abrindo)
+        self._abrir_janela()
 
-    def emendados(self, comandos, perdidos):
+    def emendados(self, comandos, perdidos, origem="forte", demais=0):
         """Vários comandos numa fala: roda na ordem em que você falou e responde com UM resumo.
-        O que não entendeu é avisado no fim. Ação perigosa: só a primeira, e ela ainda pede o "sim"
-        (o resto roda antes da pergunta)."""
-        print(f"🎯 comandos emendados: {' + '.join(a + (f' {g}' if g else '') for a, g in comandos)}"
+        O que não entendeu é avisado no fim. Ação perigosa: só UMA por fala (a primeira que você falou).
+        A que pede "sim" pergunta depois do resto; a do SEM_CONFIRMAR roda por ÚLTIMO, depois do resumo."""
+        print(f"🎯 comandos emendados: {' + '.join(a + (f' {g}' if g else '') for a, g, _ in comandos)}"
               + (f" | não entendi: {perdidos}" if perdidos else ""))
-        perigosa, de_fora = None, []
+        perigosa, de_fora, incertas = None, [], []
         with voz.juntando_falas():
-            for acao, arg in comandos:
-                if acao not in CONFIRMAR:
+            for acao, arg, conf in comandos:
+                if acao not in CONFIRMAR and acao not in SEM_CONFIRMAR:
                     self.fazer(acao, arg)
-                elif perigosa is None:
+                    continue
+                motivo = self._sem_confirmar_vale(acao, conf, origem) if acao in SEM_CONFIRMAR else None
+                if motivo == "incerto":
+                    incertas.append(nome_da_perigosa(acao))
+                elif motivo is None and perigosa is None:
                     perigosa = (acao, arg)
-                elif acao != perigosa[0]:
-                    de_fora.append(CONFIRMAR[acao][2])
+                elif motivo is None and acao != perigosa[0]:
+                    de_fora.append(nome_da_perigosa(acao))
             fim = []
             if perdidos:
                 fim.append(f"Não entendi {'a parte' if len(perdidos) == 1 else 'as partes'}: "
                            f"{voz.juntar_lista(perdidos)}.")
+            if incertas:
+                fim.append(f"Não tenho certeza, Senhor, então ficou de fora: {voz.juntar_lista(incertas)}. Repete?")
             if de_fora:
-                fim.append(f"Só confirmo uma coisa por vez, então ficou de fora: {voz.juntar_lista(de_fora)}.")
-            if perigosa:
+                fim.append(f"Só faço uma dessas por vez, então ficou de fora: {voz.juntar_lista(de_fora)}.")
+            if demais:
+                fim.append(f"Foram muitos comandos de uma vez: fiz os {MAX_EMENDADOS} primeiros e "
+                           f"{'ficou um' if demais == 1 else f'ficaram {demais}'} de fora.")
+            if perigosa and perigosa[0] not in SEM_CONFIRMAR:
                 fim.append(CONFIRMAR[perigosa[0]][0])
             voz.soltar(depois=fim)
-        if perigosa:
+        if perigosa and perigosa[0] in SEM_CONFIRMAR:
+            self._fazer_sem_confirmar(*perigosa)
+        elif perigosa:
             self.estado = "confirmando"
             self.pendente = perigosa
             self.prazo = self.t + ESPERA_CONFIRMA
         self.limpar_audio()
+        if not perigosa:
+            self._abrir_janela()
+
+    def _sem_confirmar_vale(self, acao, conf, origem):
+        """Ação do SEM_CONFIRMAR (roda sem "sim"): None = pode rodar. "incerto" = o "Orion" não foi bem ouvido
+        (ou veio da janela de continuação) ou uma palavra do comando ficou abaixo do CONFIANCA_DO_COMANDO.
+        "trava" = é repetição logo depois de rodar (TRAVA_SEM_CONFIRMAR): ignora em silêncio."""
+        if self.t < self.trava.get(acao, -1.0):
+            print(f"🔒 {acao} de novo logo depois de rodar: ignorado")
+            return "trava"
+        if origem != "forte" or conf < CONFIANCA_DO_COMANDO:
+            print(f"🤔 {acao} sem certeza ({'Orion ' + origem if origem != 'forte' else f'confiança {conf:.2f}'}): "
+                  "nada executado")
+            return "incerto"
+        return None
+
+    def _fazer_sem_confirmar(self, acao, arg):
+        self.fazer(acao, arg)
+        self.trava[acao] = self.t + TRAVA_SEM_CONFIRMAR
+        self.limpar_audio()
 
     def fazer(self, acao, arg):
-        self.acoes()[acao](arg)
+        tempos.marcar("acao")
+        with voz.sem_feedback(acao in SEM_FEEDBACK):
+            self.acoes()[acao](arg)
 
     def _ouvir_de_novo(self, audio, gramatica=None):
         rec = self.criar_livre(gramatica) if gramatica else self.criar_livre()
@@ -559,6 +728,26 @@ class Orion:
             self.som_de_volta(fim_da_conversa=True)
 
     # ------------------------------- RELÓGIO -------------------------------
+    def quanto_falta(self):
+        """'Quanto falta': o pomodoro e/ou o contador mais recente, o que estiver rodando."""
+        partes = ([self.pomodoro.falta()] if self.pomodoro.fase else []) + \
+                 ([self.contadores.falta()] if self.contadores.vivos() else [])
+        falar(" ".join(partes) or "Não tem pomodoro nem contador rodando, Senhor.")
+
+    def motivo_pra_nao_suspender(self):
+        """Por que o 'já volto' só tranca a tela (sem suspender), ou None."""
+        if self.relogio.quando("despertador") is not None:
+            return "o despertador está marcado, e com o computador dormindo ele não toca"
+        if pc.gravando():
+            return "a tela está sendo gravada"
+        if pc.atualizando():
+            return "o sistema está atualizando"
+        return None
+
+    def encerrar(self):
+        """O Orion saindo: fecha as janelas do contador e do pomodoro (nada de janela órfã)."""
+        self.janelas.fechar_todas()
+
     def relogio_bate(self):
         """Chamado o tempo todo pelo rodar(): roda o que tem hora marcada e fala os avisos.
         Espera o Orion ficar parado, pra não atropelar uma conversa."""
@@ -689,14 +878,23 @@ class Orion:
         if not ABAIXAR_MUSICA or self.so_ouvir or self.abaixados or self.estado != "parado":
             return
         if texto.split()[:1] == [WAKE]:
-            self.abaixados = musica.abaixar(FATOR_ABAIXAR)
+            self.abaixados = musica.abaixar(FATOR_ABAIXAR, self.presos)
             self.abaixou_em = self.t
+            programas = {a[2] for a in self.abaixados}  # o devolver deles também conserta o que o PipeWire lembrou
+            self.presos = [p for p in self.presos if p[0] not in programas]
 
     def som_de_volta(self, fim_da_conversa=False):
         """Devolve o volume quando a conversa acaba, ou depois de 10 s se o 'Orion' foi alarme falso."""
         if self.abaixados and self.estado == "parado" and (fim_da_conversa or self.t - self.abaixou_em > 10):
-            musica.devolver(self.abaixados)
+            presos = musica.devolver(self.abaixados)
             self.abaixados = []
+            if presos:  # som que sumiu abaixado: o PipeWire lembra o volume baixo e o próximo nasce baixo
+                nomes = {p[0] for p in presos}
+                self.presos = presos + [p for p in self.presos if p[0] not in nomes]
+                self.presos_ate = self.t + VIGIAR_PRESOS
+        if self.presos and not self.abaixados and self.t - self.presos_visto >= 2:
+            self.presos_visto = self.t
+            self.presos = musica.consertar(self.presos) if self.t <= self.presos_ate else []
 
 
 def desligar_com_calma():
@@ -853,9 +1051,76 @@ def ouviu_livre(orion, dados):
     orion.ouviu_livre(" ".join(antes), parar=True)
 
 
+def desde_o_comeco(resultado, ouvido):
+    """Segundos de áudio entre a 1ª palavra da fala e agora (pra saber quando a fala COMEÇOU)."""
+    palavras = json.loads(resultado).get("result") or []
+    return ouvido - palavras[0].get("start", ouvido) if palavras else 0.0
+
+
+def espera_do_vosk(resultado, ouvido):
+    """Segundos de áudio entre o fim da última palavra e o Vosk fechar a fala. 'ouvido' = áudio que ESTE
+    reconhecedor já recebeu (o Vosk conta o tempo das palavras desde que ele foi criado, mesmo depois do Reset)."""
+    palavras = json.loads(resultado).get("result") or []
+    return ouvido - palavras[-1].get("end", ouvido) if palavras else 0.0
+
+
+def nivel(dados):
+    """Volume (RMS) de um pedaço de áudio de 16 bits."""
+    amostras = array.array("h", dados[:len(dados) // 2 * 2])
+    return math.sqrt(sum(a * a for a in amostras) / len(amostras)) if amostras else 0.0
+
+
+class FimRapido:
+    """Fecha a fala sem esperar o Vosk quando o parcial já é 'orion' + um comando do SEM_FEEDBACK inteiro, não mudou
+    por FIM_RAPIDO segundos e o áudio desse tempo todo está quieto (abaixo de QUIETO do pico da fala). Só esses
+    comandos: são curtos, calados e é neles que a demora mais aparece. Com barulho, fica tudo como antes."""
+    QUIETO = 0.2
+
+    def __init__(self, segundos=FIM_RAPIDO):
+        self.segundos = segundos
+        self.zerar()
+
+    def pronto(self, parcial, t, dados):
+        """parcial = o JSON do PartialResult; t = segundos de áudio até agora (com estes dados). True = pode fechar."""
+        volume = nivel(dados)
+        self.pico = max(self.pico, volume)
+        if not self.pico or volume > self.QUIETO * self.pico:
+            self.barulho = t  # ainda tem som: pode ser o resto da frase ("pausar... o contador")
+        try:
+            texto = normalizar(json.loads(parcial).get("partial", ""))
+        except (ValueError, AttributeError):
+            return False
+        if texto != self.texto:
+            self.texto, self.desde = texto, t
+            return False
+        nome, _, comando = texto.partition(" ")
+        rapido = nome == WAKE and (COMANDOS.get(comando) or ("",))[0] in SEM_FEEDBACK
+        return bool(self.segundos) and rapido and min(t - self.desde, t - self.barulho) >= self.segundos
+
+    def zerar(self):
+        self.texto, self.desde, self.pico, self.barulho = "", 0.0, 0.0, 0.0
+
+
 def rodar(fonte, rec_comandos, orion, rec_confirma=None):
     """rec_confirma (opcional): o reconhecedor só de sim/não, usado enquanto ele espera a confirmação."""
     rec = rec_comandos
+    ouvido = {}  # id do reconhecedor -> segundos de áudio que ele recebeu (pra medição de tempo)
+    fim = FimRapido()
+
+    def entregar(resultado):
+        """A fala acabou (pelo Vosk ou pelo fim rápido): o Orion trata o que ouviu."""
+        fim.zerar()
+        if tempos.ligado():
+            tempos.comecar(espera_do_vosk(resultado, ouvido[id(rec)]))
+        if orion.so_ouvir and json.loads(resultado).get("text") and not ler_resultado(resultado):
+            print(f"[{orion.t:7.1f}s] [unk]  → ouviu som, mas não bateu com nenhuma frase da lista")
+        orion.comecou_em = orion.t - desde_o_comeco(resultado, ouvido[id(rec)])
+        orion.ouviu(ler_resultado(resultado))
+        orion.comecou_em = None
+        tempos.fechar()
+        orion.fala_audio.clear()
+        orion.som_de_volta(fim_da_conversa=True)
+
     for dados in fonte:
         voz.liberar()  # o "chega" vale só pra resposta que estava sendo falada
         orion.t += len(dados) / 2 / TAXA
@@ -869,15 +1134,14 @@ def rodar(fonte, rec_comandos, orion, rec_confirma=None):
         if certo is not rec:  # mudou de estado: troca de reconhecedor e começa do zero
             rec = certo
             rec.Reset()
+        ouvido[id(rec)] = ouvido.get(id(rec), 0.0) + len(dados) / 2 / TAXA
         if rec.AcceptWaveform(dados):
-            resultado = rec.Result()
-            if orion.so_ouvir and json.loads(resultado).get("text") and not ler_resultado(resultado):
-                print(f"[{orion.t:7.1f}s] [unk]  → ouviu som, mas não bateu com nenhuma frase da lista")
-            orion.ouviu(ler_resultado(resultado))
-            orion.fala_audio.clear()
-            orion.som_de_volta(fim_da_conversa=True)
+            entregar(rec.Result())
         else:
-            orion.parcial(rec.PartialResult())
+            parcial = rec.PartialResult()
+            orion.parcial(parcial)
+            if rec is rec_comandos and orion.estado == "parado" and fim.pronto(parcial, ouvido[id(rec)], dados):
+                entregar(rec.FinalResult())  # "Orion, pausar" inteiro e parado: não espera o Vosk
         orion.passou_tempo()
         orion.som_de_volta()
         orion.relogio_bate()
@@ -912,6 +1176,7 @@ def main():
         sys.exit(f"✗ Modelo não encontrado em {MODELO}")
 
     SetLogLevel(-1)
+    kokoro = voz.carregar_cedo()  # a voz carrega junto com o Vosk
     playlists = musica.carregar_playlists()
     modelo = Model(MODELO)
     if USAR_GRAMATICA:
@@ -949,6 +1214,7 @@ def main():
         orion.carregar_estado()
     modo = "DIAGNÓSTICO (não executa nada)" if args.ouvir else ("dry-run" if args.dry_run else "normal")
     print(f"🟢 {NOME} pronto ({time.strftime('%d/%m %H:%M')}) | modo: {modo} | playlists: {', '.join(playlists) or 'nenhuma'}")
+    kokoro.join(timeout=30)
     falar(f"{NOME} pronto, Senhor.")
     desligar_com_calma()
     try:
@@ -957,6 +1223,7 @@ def main():
         print(f"\n👋 {NOME} desligado.")
     finally:
         musica.devolver(orion.abaixados)  # nunca deixa a música abaixada
+        orion.encerrar()  # as janelas do contador e do pomodoro
         pc.parar_gravacao(falando=False)  # a gravação de tela é salva direitinho
 
 
