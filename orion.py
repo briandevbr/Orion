@@ -1177,6 +1177,9 @@ def main():
 
     SetLogLevel(-1)
     kokoro = voz.carregar_cedo()  # a voz carrega junto com o Vosk
+    cura = threading.Thread(target=musica.curar_voz, args=(FATOR_ABAIXAR,), daemon=True)
+    if not (args.arquivo or args.ouvir):  # voz presa em 30% por uma versão antiga: conserta antes do "pronto"
+        cura.start()
     playlists = musica.carregar_playlists()
     modelo = Model(MODELO)
     if USAR_GRAMATICA:
@@ -1215,6 +1218,8 @@ def main():
     modo = "DIAGNÓSTICO (não executa nada)" if args.ouvir else ("dry-run" if args.dry_run else "normal")
     print(f"🟢 {NOME} pronto ({time.strftime('%d/%m %H:%M')}) | modo: {modo} | playlists: {', '.join(playlists) or 'nenhuma'}")
     kokoro.join(timeout=30)
+    if cura.is_alive():
+        cura.join(timeout=5)
     falar(f"{NOME} pronto, Senhor.")
     desligar_com_calma()
     try:

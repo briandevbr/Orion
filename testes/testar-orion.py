@@ -373,6 +373,76 @@ def sem_executavel(ir):
     _sem("set-sink-input-volume 71")
 
 
+def voz_pelo_pacat(ir):
+    """No Pop!_OS o paplay é um atalho pro pacat: a fala do Orion chega como executável 'pacat' e nome 'paplay'.
+    Um 'Orion' no meio da fala não pode abaixar a própria voz (o PipeWire guardava 30% pra todas as falas)."""
+    arquivo("sink-inputs.json", json.dumps([
+        {"index": 80, "corked": False, "mute": False,
+         "properties": {"application.process.binary": "pacat", "application.name": "paplay"},
+         "volume": {"mono": {"value": 65536}}},
+        {"index": 81, "corked": False, "mute": False,
+         "properties": {"application.process.binary": "pw-cat", "application.name": "pw-play"},
+         "volume": {"mono": {"value": 65536}}},
+        {"index": 82, "corked": False, "mute": False, "properties": {"application.process.binary": "chrome"},
+         "volume": {"mono": {"value": 65536}}}]))
+    ir.t = 1
+    ir.parcial(PARCIAL)
+    _com("set-sink-input-volume 82 19660")
+    _sem("set-sink-input-volume 80")
+    _sem("set-sink-input-volume 81")
+
+
+class _PaplayFalso:
+    """O paplay de silêncio do curar_voz, sem tocar nada: anota se foi fechado."""
+    pid = 4242
+
+    def __init__(self, *a, **kw):
+        self.args, self.fechado = a, False
+
+    def kill(self):
+        self.fechado = True
+
+    def wait(self):
+        return 0
+
+
+def _curar(volume, aparece=True):
+    """Roda o curar_voz com o som de silêncio dele (pid 4242) no volume dado. Devolve (curou, paplay, esperas)."""
+    arquivo("sink-inputs.json", json.dumps([
+        {"index": 90, "corked": False, "mute": False,
+         "properties": {"application.process.binary": "pacat", "application.name": "paplay",
+                        "application.process.id": "4242" if aparece else "1"},
+         "volume": {"mono": {"value": volume}}}]))
+    abertos, esperas = [], []
+    curou = I.musica.curar_voz(I.FATOR_ABAIXAR, abrir=lambda *a, **kw: abertos.append(_PaplayFalso(*a)) or abertos[-1],
+                               esperar=esperas.append)
+    return curou, abertos, esperas
+
+
+def voz_presa_cura(ir):
+    """Voz presa nos 30% por uma versão antiga: ao ligar, ela volta pra 100% sozinha (testado no PipeWire real)."""
+    curou, abertos, _ = _curar(19660)
+    assert curou, "não consertou a voz presa"
+    _com("set-sink-input-volume 90 65536")
+    assert abertos[0].args[0][:2] == ["paplay", "--raw"] and abertos[0].fechado, "o silêncio não foi fechado"
+
+
+def voz_escolhida_fica(ir):
+    """Voz num volume que o Senhor escolheu (60%): não mexe. E se o som não aparece, desiste em 1,5 s."""
+    curou, abertos, _ = _curar(39321)
+    assert not curou and abertos[0].fechado, "mexeu ou não fechou"
+    _sem("set-sink-input-volume 90")
+    curou, abertos, esperas = _curar(19660, aparece=False)
+    assert not curou and abertos[0].fechado and sum(esperas) < 2, f"esperou demais: {sum(esperas)} s"
+    _sem("set-sink-input-volume 90")
+    real = I.musica.shutil.which
+    I.musica.shutil.which = lambda nome: None
+    try:  # sem paplay ou pactl: nem tenta
+        assert I.musica.curar_voz(I.FATOR_ABAIXAR, abrir=lambda *a, **kw: 1 / 0) is False
+    finally:
+        I.musica.shutil.which = real
+
+
 def desliga_com_sinal(ir):
     """pkill (SIGTERM) e fechar o terminal (SIGHUP) desligam pelo caminho normal, que devolve o volume."""
     import signal
@@ -408,6 +478,9 @@ teste("aba fechada enquanto abaixada: o próximo vídeo nasce baixo e volta sozi
 teste("som preso baixo + 'Orion' de novo: não abaixa mais, e volta pro volume de antes", nao_abaixa_mais_a_cada_orion)
 teste("a vigia do som preso acaba depois de VIGIAR_PRESOS", vigia_acaba)
 teste("som sem executável (Spotify Flatpak): usa o nome do aplicativo", sem_executavel)
+teste("a voz do Orion pelo pacat (paplay do Pop!_OS) não é abaixada", voz_pelo_pacat)
+teste("voz presa em 30% por uma versão antiga: volta pra 100% ao ligar", voz_presa_cura)
+teste("voz num volume escolhido, som que não aparece ou sem paplay: não mexe", voz_escolhida_fica)
 teste("pkill e fechar o terminal: desliga pelo caminho que devolve o volume", desliga_com_sinal,
       saida=["desligado (sinal SIGTERM)", "desligado (sinal SIGHUP)"])
 teste("'orion' que não virou frase: devolve depois de 10 s", alarme_falso)

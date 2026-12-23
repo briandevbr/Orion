@@ -10,7 +10,7 @@
 
 [![Status](https://img.shields.io/badge/status-evolving-orange?style=flat-square)](#️-voice-commands)
 [![Audio](https://img.shields.io/badge/audio-100%25%20local-2F81F7?style=flat-square)](#-security)
-[![Tests](https://img.shields.io/badge/tests-457%20passing-3FB950?style=flat-square)](#-tests)
+[![Tests](https://img.shields.io/badge/tests-460%20passing-3FB950?style=flat-square)](#-tests)
 [![License](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](./LICENSE)
 
 `Python · offline Vosk + Kokoro voice + Spotify via D-Bus · MIT`
@@ -539,6 +539,7 @@ It registers the bridge with Chrome and shows the extension's path. Then, in Chr
 - The alarm only rings with the PC on and Orion running: a suspended PC won't wake up by itself. That's why "já volto" doesn't suspend with an alarm set.
 - A suspended PC doesn't hear your voice: wake it with a key or the mouse, then say "Orion, voltei".
 - Browser quiet and everything else normal (Chrome got stuck at 30% from an older Orion): with a video playing, run `pactl -f json list sink-inputs | python3 -c 'import json,sys; [print(s["index"]) for s in json.load(sys.stdin) if "chrom" in s["properties"].get("application.process.binary","")]' | xargs -r -I{} pactl set-sink-input-volume {} 100%` and set the main volume back to your usual level.
+- Orion's voice quiet and everything else normal: an older version didn't recognize `pacat` (the real name of `paplay` on Pop!_OS), lowered its own voice and PipeWire kept 30% for speech. Now it fixes itself on startup: it plays 1 second of silence, checks whether it started at exactly 30% and, if so, raises it to 100% ("a voz do Orion estava presa em 30%: voltou ao normal" in the terminal). A volume you picked stays as it is.
 - Weather needs internet. Without it, "bom dia" skips the weather and "Orion, clima" tells you.
 - Dictation: the small model's free recognizer gets a lot wrong (see the numbers in [Tests](#-tests)). It's good for drafts, not final text.
 - Screen recording: the first time, COSMIC opens a window for you to pick the screen. After that, the recorder remembers.
@@ -568,7 +569,7 @@ When started by login, with no terminal, Orion writes everything to `orion.log`.
 bash testes/rodar-testes.sh
 ```
 
-457 tests that run in a minute and a bit and don't touch the PC. `rodar-testes.sh` closes the tests' `PATH`: only the fake programs from `testes/falsos/bin` and a few basics (`bash`, `git`, `cat`...) get in. The fake `systemctl`, `pactl`, `dbus-send` (Spotify), `ddcutil` and the others only record what they received, and nothing installed on your PC (Minecraft, Spotify, `wl-paste`) is ever called. A fake clock tests the alarm and the pomodoro without waiting, and a fake local server answers in place of wttr.in. At the end, the test checks that the Vosk model knows every word in the phrases and that the voice produces audio.
+460 tests that run in a minute and a bit and don't touch the PC. `rodar-testes.sh` closes the tests' `PATH`: only the fake programs from `testes/falsos/bin` and a few basics (`bash`, `git`, `cat`...) get in. The fake `systemctl`, `pactl`, `dbus-send` (Spotify), `ddcutil` and the others only record what they received, and nothing installed on your PC (Minecraft, Spotify, `wl-paste`) is ever called. A fake clock tests the alarm and the pomodoro without waiting, and a fake local server answers in place of wttr.in. At the end, the test checks that the Vosk model knows every word in the phrases and that the voice produces audio.
 
 The fakes all follow the same idea: `wtype` records the text that would be typed, `speedtest-cli` returns a ready-made measurement, `gpu-screen-recorder` only creates the file when it gets the stop signal, and `obs`, `cosmic-files` and `cosmic-settings` only record that they were opened. In dictation and translation, the free recognizer is replaced by a fake that returns ready-made text, with the timing of each word. The fake `zenity` keeps the window's text and bar and can "click" Pause or Cancel; the fake clock jumps hours (and simulates the PC sleeping) without waiting. For "fecha o YouTube", the real bridge (`ponte.py`) talks to a fake Chrome, and the extension's rule (`combina.js`) runs in Node, if it's installed. Nothing really suspends, shuts down or closes.
 

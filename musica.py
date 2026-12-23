@@ -294,7 +294,10 @@ def tirar_mudo():
 
 
 # ------------------------- ABAIXAR A MÚSICA QUANDO CHAMAM O ORION -------------------------
-PROPRIOS = {"paplay", "pw-play", "pw-cat", "aplay", "spd-say", "speech-dispatcher"}  # a voz do próprio Orion
+# a voz do próprio Orion. No Ubuntu/Pop!_OS o paplay é um atalho pro pacat, e o som dele chega com o executável
+# "pacat" (o nome "paplay" fica só no application.name): sem o pacat aqui, um "Orion" no meio da fala abaixava a
+# própria voz pra 30%, e o PipeWire guardava esses 30% pra todas as falas seguintes.
+PROPRIOS = {"paplay", "pacat", "pw-play", "pw-cat", "aplay", "spd-say", "speech-dispatcher"}
 
 
 def _sons_tocando():
@@ -327,7 +330,8 @@ def abaixar(fator, presos=()):
     o volume normal deles é o de antes, não o baixo de agora. Sem isso, cada "Orion" abaixava mais (30%, 9%...)."""
     abaixados = []
     for indice, programa, canais, som in _sons_tocando():
-        if programa in PROPRIOS or som.get("corked") or som.get("mute") or not canais \
+        if programa in PROPRIOS or som.get("properties", {}).get("application.name") in PROPRIOS \
+                or som.get("corked") or som.get("mute") or not canais \
                 or not all(isinstance(v, int) for v in canais):
             continue  # a voz do Orion, som pausado ou no mudo: deixa quieto
         preso = next((p for p in presos if p[0] == programa and _no_nivel(canais, p[2])), None)
@@ -366,6 +370,38 @@ def devolver(abaixados):
     if presos:
         print(f"👀 o som de {', '.join(p[0] for p in presos)} sumiu abaixado: fico de olho no próximo")
     return presos
+
+
+def curar_voz(fator, abrir=subprocess.Popen, esperar=time.sleep):
+    """Ao ligar: se a voz do Orion ficou presa no volume abaixado (versão antiga, que abaixava o próprio pacat),
+    volta pra 100%. Toca silêncio com o paplay (o PipeWire dá a ele o volume que guardou pras falas) e, se o som
+    nasceu exatamente no nível abaixado, sobe pra 100%: o PipeWire guarda e as próximas falas nascem normais.
+    Volume que o Senhor escolheu fica como está. Devolve True se consertou."""
+    if not (shutil.which("paplay") and shutil.which("pactl")):
+        return False
+    try:  # mono, como as falas da Kokoro: o PipeWire guarda o volume por canal
+        proc = abrir(["paplay", "--raw", "--channels=1", "/dev/zero"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return False
+    curou = False
+    try:
+        for _ in range(15):  # até 1,5 s pro som aparecer
+            esperar(0.1)
+            som = next((s for s in _sons_tocando()
+                        if str(s[3].get("properties", {}).get("application.process.id")) == str(proc.pid)), None)
+            if som:
+                indice, _, canais, _ = som
+                if canais and _no_nivel(canais, [int(65536 * fator)] * len(canais)):
+                    curou = _pactl("set-sink-input-volume", str(indice), *["65536"] * len(canais))[0]
+                    esperar(0.5)  # o PipeWire guarda o volume novo
+                break
+    finally:
+        proc.kill()
+        proc.wait()
+    if curou:
+        print(f"🔊 a voz do {NOME} estava presa em {fator:.0%} (versão antiga): voltou ao normal")
+    return curou
 
 
 def consertar(presos):
