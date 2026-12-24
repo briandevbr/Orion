@@ -130,9 +130,10 @@ from frases import (COMANDOS, CONECTORES, PALAVRINHAS, PARAR_DITADO, PEDIR_TRADU
                     onde_para_o_ditado, pede_parar, resposta, segmentar, sem_o_ingles, separado_por_conectores)
 from voz import apitar, falar  # noqa: E402
 
-# Por quanto tempo (s) ele fica de olho num som que sumiu abaixado (aba fechada enquanto ouvia): o PipeWire lembra
-# o volume baixo, e o próximo vídeo do Chrome nascia em 30% pra sempre. Só mexe em som EXATAMENTE no nível abaixado.
-VIGIAR_PRESOS = 3600
+# Por quanto tempo (s, hora de verdade) ele fica de olho num som que sumiu abaixado (aba fechada, jogo fechado
+# enquanto ouvia): o PipeWire lembra o volume baixo, e o próximo som daquele programa nasce em 30%, mesmo dias
+# depois. Fica guardado no orion-estado.json, então vale depois de religar. Só mexe em som EXATAMENTE no nível abaixado.
+VIGIAR_PRESOS = 30 * 24 * 3600
 
 # Ações perigosas: ação -> (pergunta, o que continua igual se cancelar, nome falado). Pedem um "sim", menos as do
 # SEM_CONFIRMAR do ajustes.py (essas rodam na hora, com as regras de segurança de lá).
@@ -205,6 +206,13 @@ def ler_resultado(js):
 
 
 # ----------------------------- CÉREBRO (estados) -----------------------------
+def _preso_valido(p):
+    """[programa, volumes, volumes abaixados] lido do orion-estado.json (pode ter sido editado à mão)."""
+    return (isinstance(p, list) and len(p) == 3 and isinstance(p[0], str) and p[0]
+            and all(isinstance(v, list) and v and all(isinstance(x, int) for x in v) for v in p[1:])
+            and len(p[1]) == len(p[2]))
+
+
 class Orion:
     """parado -> (ouviu 'Orion') -> esperando -> executa | ação perigosa -> confirmando -> sim/não/tempo."""
 
@@ -764,8 +772,15 @@ class Orion:
             self.limpar_audio()
 
     def carregar_estado(self):
-        """Na largada: traz de volta o despertador marcado antes de o Orion fechar."""
-        quando = self.relogio.ler_estado().get("despertador")
+        """Na largada: traz de volta o despertador marcado e os sons presos baixos (ver anotar_presos)."""
+        estado = self.relogio.ler_estado()
+        presos, ate = estado.get("presos"), estado.get("presos_ate")
+        if isinstance(presos, list) and isinstance(ate, (int, float)) and ate > self.relogio.agora():
+            self.presos = [(p[0], p[1], p[2]) for p in presos if _preso_valido(p)]
+            self.presos_ate = ate
+            if self.presos:
+                print(f"👀 de olho no som de {', '.join(p[0] for p in self.presos)}: ficou preso baixo antes")
+        quando = estado.get("despertador")
         if not isinstance(quando, (int, float)):
             return
         if quando < self.relogio.agora() - 30 * 60:  # passou faz mais de meia hora (PC desligado?)
@@ -881,20 +896,35 @@ class Orion:
             self.abaixados = musica.abaixar(FATOR_ABAIXAR, self.presos)
             self.abaixou_em = self.t
             programas = {a[2] for a in self.abaixados}  # o devolver deles também conserta o que o PipeWire lembrou
-            self.presos = [p for p in self.presos if p[0] not in programas]
+            if any(p[0] in programas for p in self.presos):
+                self.presos = [p for p in self.presos if p[0] not in programas]
+                self._guardar_presos()
 
     def som_de_volta(self, fim_da_conversa=False):
         """Devolve o volume quando a conversa acaba, ou depois de 10 s se o 'Orion' foi alarme falso."""
         if self.abaixados and self.estado == "parado" and (fim_da_conversa or self.t - self.abaixou_em > 10):
-            presos = musica.devolver(self.abaixados)
+            self.anotar_presos(musica.devolver(self.abaixados))
             self.abaixados = []
-            if presos:  # som que sumiu abaixado: o PipeWire lembra o volume baixo e o próximo nasce baixo
-                nomes = {p[0] for p in presos}
-                self.presos = presos + [p for p in self.presos if p[0] not in nomes]
-                self.presos_ate = self.t + VIGIAR_PRESOS
         if self.presos and not self.abaixados and self.t - self.presos_visto >= 2:
             self.presos_visto = self.t
-            self.presos = musica.consertar(self.presos) if self.t <= self.presos_ate else []
+            sobra = musica.consertar(self.presos) if self.relogio.agora() <= self.presos_ate else []
+            if sobra != self.presos:
+                self.presos = sobra
+                self._guardar_presos()
+
+    def anotar_presos(self, presos):
+        """Som que sumiu abaixado (ver musica.devolver): o PipeWire lembra o volume baixo e o próximo som daquele
+        programa nasce baixo. Fica de olho por VIGIAR_PRESOS, guardado no orion-estado.json."""
+        if not presos:
+            return
+        nomes = {p[0] for p in presos}
+        self.presos = [tuple(p) for p in presos] + [p for p in self.presos if p[0] not in nomes]
+        self.presos_ate = self.relogio.agora() + VIGIAR_PRESOS
+        self._guardar_presos()
+
+    def _guardar_presos(self):
+        self.relogio.gravar_estado(presos=[list(p) for p in self.presos] or None,
+                                   presos_ate=self.presos_ate if self.presos else None)
 
 
 def desligar_com_calma():
@@ -1227,7 +1257,7 @@ def main():
     except KeyboardInterrupt:
         print(f"\n👋 {NOME} desligado.")
     finally:
-        musica.devolver(orion.abaixados)  # nunca deixa a música abaixada
+        orion.anotar_presos(musica.devolver(orion.abaixados))  # nunca deixa a música abaixada
         orion.encerrar()  # as janelas do contador e do pomodoro
         pc.parar_gravacao(falando=False)  # a gravação de tela é salva direitinho
 

@@ -10,7 +10,7 @@
 
 [![Status](https://img.shields.io/badge/status-em%20evolu%C3%A7%C3%A3o-orange?style=flat-square)](#️-comandos-de-voz)
 [![Áudio](https://img.shields.io/badge/%C3%A1udio-100%25%20local-2F81F7?style=flat-square)](#-segurança)
-[![Testes](https://img.shields.io/badge/testes-460%20passando-3FB950?style=flat-square)](#-testes)
+[![Testes](https://img.shields.io/badge/testes-462%20passando-3FB950?style=flat-square)](#-testes)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-yellow?style=flat-square)](./LICENSE)
 
 `Python · Vosk offline + voz Kokoro + Spotify via D-Bus · MIT`
@@ -300,7 +300,7 @@ flowchart LR
 
 **Ouvir:** o `orion.py` lê o microfone padrão em pedaços de 0,125 s com o `parec` (PipeWire ou PulseAudio) ou, se ele não existir, com o `arecord`. Se existir a entrada `orion-microfone`, um filtro opcional do PipeWire que tira ruído e eco, o `parec` lê dela e avisa com "🎤 usando o Microfone limpo".
 
-**Abaixar a música:** no meio da fala, assim que o "Orion" aparece no resultado parcial do Vosk, ele abaixa os outros sons (Spotify, vídeos) pelo `pactl` e devolve o volume no fim da conversa. O PipeWire lembra o último volume de cada programa: se a aba do vídeo fecha enquanto está abaixada, ele guarda os 30% pro Chrome e o próximo vídeo já nasce baixo. Por isso o Orion fica de olho por 1 hora: um som novo daquele programa que nasce exatamente no volume abaixado volta ao normal, e um "Orion" em cima de um som preso não abaixa mais (de 30% pra 9%). Se o navegador ficou baixo de antes desta correção, veja as Pegadinhas.
+**Abaixar a música:** no meio da fala, assim que o "Orion" aparece no resultado parcial do Vosk, ele abaixa os outros sons (Spotify, vídeos) pelo `pactl` e devolve o volume no fim da conversa. O PipeWire lembra o último volume de cada programa: se a aba do vídeo fecha enquanto está abaixada, ele guarda os 30% pro Chrome e o próximo vídeo já nasce baixo. Por isso o Orion fica de olho por 30 dias, mesmo depois de religar (fica guardado no `orion-estado.json`): um som novo daquele programa que nasce exatamente no volume abaixado volta ao normal, e um "Orion" em cima de um som preso não abaixa mais (de 30% pra 9%). Se o navegador ficou baixo de antes desta correção, veja as Pegadinhas.
 
 **Reconhecer:** o Vosk recebe a lista de frases possíveis (os comandos com e sem "Orion" na frente) e só pode responder uma delas. Falando livre, o modelo pequeno de português erra cerca de 1 em cada 3 palavras no teste do Common Voice, segundo a [página de modelos do Vosk](https://alphacephei.com/vosk/models); presa à lista, ele só precisa escolher entre frases conhecidas. Enquanto espera um "sim", ele troca pra uma gramática pequena, só de sim, não e algumas "iscas" (palavras parecidas com "sim", como "assim" e "cinco", que só cancelam). Com a lista grande, um "sim" curto virava "cinco" ou "saindo".
 
@@ -535,7 +535,7 @@ Ele registra a ponte no Chrome e mostra o caminho da extensão. Depois, no Chrom
 - `nivel.py` com pico 0: veja [Quando o Orion não te ouve](#-quando-o-orion-não-te-ouve).
 - O despertador só toca com o PC ligado e o Orion rodando: com o PC suspenso, ele não acorda sozinho. Por isso o "já volto" não suspende com o despertador marcado.
 - Suspenso, o PC não ouve a voz: acorda com uma tecla ou o mouse, e aí é "Orion, voltei".
-- Navegador baixo e o resto normal (o Chrome ficou preso nos 30% de uma versão antiga do Orion): com um vídeo tocando, rode `pactl -f json list sink-inputs | python3 -c 'import json,sys; [print(s["index"]) for s in json.load(sys.stdin) if "chrom" in s["properties"].get("application.process.binary","")]' | xargs -r -I{} pactl set-sink-input-volume {} 100%` e volte o volume geral pro de sempre.
+- Um programa baixo e o resto normal (o navegador, um jogo...: ele ficou preso nos 30% ou 9% de uma versão antiga do Orion): `grep -E '"channelVolumes":\[0\.(02[67]|0007)' ~/.local/state/wireplumber/stream-properties` mostra quem está preso. Com o programa tocando som, rode `pactl -f json list sink-inputs | python3 -c 'import json,sys; [print(s["index"]) for s in json.load(sys.stdin) if (v := [c["value"] for c in s["volume"].values()]) and all(abs(x - 19660) <= 700 or abs(x - 5898) <= 700 for x in v)]' | xargs -r -I{} pactl set-sink-input-volume {} 100%` e volte o volume geral pro de sempre. Ele só mexe em som exatamente em 30% ou 9%.
 - A voz do Orion baixa e o resto normal: uma versão antiga não reconhecia o `pacat` (o nome verdadeiro do `paplay` no Pop!_OS), abaixava a própria voz e o PipeWire guardava 30% pras falas. Agora ele conserta sozinho ao ligar: toca 1 segundo de silêncio, vê se nasceu exatamente nos 30% e, se sim, sobe pra 100% ("a voz do Orion estava presa em 30%: voltou ao normal" no terminal). Um volume que você escolheu fica como está.
 - O clima precisa de internet. Sem ela, o "bom dia" pula o clima e o "Orion, clima" avisa.
 - Ditado: o reconhecedor livre do modelo pequeno erra bastante (veja os números em [Testes](#-testes)). Serve pra rascunho, não pra texto final.
@@ -566,7 +566,7 @@ Iniciado pelo login, sem terminal, o Orion escreve tudo no `orion.log`. Pra para
 bash testes/rodar-testes.sh
 ```
 
-São 460 testes que rodam em um minuto e pouco e não mexem no PC. O `rodar-testes.sh` fecha o `PATH` dos testes: só entram os programas falsos de `testes/falsos/bin` e alguns básicos (`bash`, `git`, `cat`...). O `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros falsos só anotam o que receberam, e nada instalado no seu PC (Minecraft, Spotify, `wl-paste`) é chamado. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
+São 462 testes que rodam em um minuto e pouco e não mexem no PC. O `rodar-testes.sh` fecha o `PATH` dos testes: só entram os programas falsos de `testes/falsos/bin` e alguns básicos (`bash`, `git`, `cat`...). O `systemctl`, o `pactl`, o `dbus-send` (Spotify), o `ddcutil` e os outros falsos só anotam o que receberam, e nada instalado no seu PC (Minecraft, Spotify, `wl-paste`) é chamado. Um relógio falso testa o despertador e o pomodoro sem esperar, e um servidor local falso responde no lugar do wttr.in. No fim, o teste confere se o modelo do Vosk conhece todas as palavras das frases e se a voz gera áudio.
 
 Os falsos seguem a mesma ideia: o `wtype` anota o texto que seria digitado, o `speedtest-cli` devolve uma medição pronta, o `gpu-screen-recorder` só cria o arquivo quando recebe o sinal de parar e o `obs`, o `cosmic-files` e o `cosmic-settings` só anotam que foram abertos. No ditado e na tradução, o reconhecedor livre é trocado por um falso que devolve textos prontos, com o tempo de cada palavra. O `zenity` falso guarda o texto e a barra da janela do contador e sabe "clicar" em Pausar ou Cancelar; o relógio falso pula horas (e simula o PC dormindo) sem esperar. No "fecha o YouTube", a ponte de verdade (`ponte.py`) conversa com um Chrome falso, e a regra da extensão (`combina.js`) roda no Node, se ele estiver instalado. Nada suspende, desliga ou fecha de verdade.
 

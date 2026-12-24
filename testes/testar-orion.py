@@ -347,10 +347,51 @@ def vigia_acaba(ir):
     chrome()
     ir.som_de_volta(fim_da_conversa=True)
     chrome((61, 19660))
-    ir.t = 1 + I.VIGIAR_PRESOS + 5
+    AGORA[0] += I.VIGIAR_PRESOS + 5
+    ir.t = 10
     ir.som_de_volta()
     _sem("set-sink-input-volume 61")
     assert not ir.presos, "ficou de olho pra sempre"
+    assert not I.relogio.Relogio(arquivo=os.environ["ORION_ESTADO"]).ler_estado().get("presos"), "ficou no estado"
+
+
+def preso_depois_de_religar(ir):
+    """'Orion, fecha o Minecraft': o jogo fecha abaixado e só volta 3 dias depois, com o Orion religado no meio.
+    O som preso fica no orion-estado.json e o jogo volta pro volume normal quando abre."""
+    sons = lambda *l: arquivo("sink-inputs.json", json.dumps([  # noqa: E731
+        {"index": i, "corked": False, "mute": False, "properties": {"application.process.binary": "java"},
+         "volume": {"front-left": {"value": v}, "front-right": {"value": v}}} for i, v in l]))
+    sons((70, 65536))
+    ir.t = 1
+    ir.parcial(PARCIAL)
+    sons()  # o jogo fechou
+    ir.som_de_volta(fim_da_conversa=True)
+    assert I.relogio.Relogio(arquivo=os.environ["ORION_ESTADO"]).ler_estado().get("presos"), "não guardou"
+    AGORA[0] += 3 * 24 * 3600
+    novo = I.Orion(PL, agora=lambda: AGORA[0])  # o Orion religado
+    novo.carregar_estado()
+    assert novo.presos and novo.presos[0][0] == "java", f"não lembrou: {novo.presos}"
+    sons((71, 19660))  # o jogo abriu e nasceu baixo
+    novo.t = 5
+    novo.som_de_volta()
+    _com("set-sink-input-volume 71 65536 65536")
+    assert not novo.presos, "continuou de olho depois de consertar"
+    assert not I.relogio.Relogio(arquivo=os.environ["ORION_ESTADO"]).ler_estado().get("presos"), "não limpou o estado"
+
+
+def estado_de_presos_estragado(ir):
+    """orion-estado.json editado à mão ou estragado: ignora o que não presta, sem quebrar."""
+    rel = I.relogio.Relogio(arquivo=os.environ["ORION_ESTADO"])
+    bom = ["java", [65536, 65536], [19660, 19660]]
+    for presos in ("lixo", [None, 3, ["x"], ["", [1], [1]], ["a", [1, 2], [1]], ["a", ["1"], [1]], bom], [bom]):
+        rel.gravar_estado(presos=presos, presos_ate=AGORA[0] + 60)
+        novo = I.Orion(PL, agora=lambda: AGORA[0])
+        novo.carregar_estado()
+        assert novo.presos in ([], [("java", [65536, 65536], [19660, 19660])]), f"leu errado: {novo.presos}"
+    rel.gravar_estado(presos=[bom], presos_ate=AGORA[0] - 1)  # o prazo já passou
+    novo = I.Orion(PL, agora=lambda: AGORA[0])
+    novo.carregar_estado()
+    assert not novo.presos, "leu preso vencido"
 
 
 def sem_executavel(ir):
@@ -477,6 +518,8 @@ teste("som trocado enquanto abaixado (vídeo novo): o som novo também volta", s
 teste("aba fechada enquanto abaixada: o próximo vídeo nasce baixo e volta sozinho", aba_fechada_abaixada)
 teste("som preso baixo + 'Orion' de novo: não abaixa mais, e volta pro volume de antes", nao_abaixa_mais_a_cada_orion)
 teste("a vigia do som preso acaba depois de VIGIAR_PRESOS", vigia_acaba)
+teste("jogo fechado abaixado e aberto 3 dias depois, com o Orion religado: volta ao normal", preso_depois_de_religar)
+teste("orion-estado.json com som preso estragado ou vencido: ignora sem quebrar", estado_de_presos_estragado)
 teste("som sem executável (Spotify Flatpak): usa o nome do aplicativo", sem_executavel)
 teste("a voz do Orion pelo pacat (paplay do Pop!_OS) não é abaixada", voz_pelo_pacat)
 teste("voz presa em 30% por uma versão antiga: volta pra 100% ao ligar", voz_presa_cura)
