@@ -132,7 +132,8 @@ from voz import apitar, falar  # noqa: E402
 
 # Por quanto tempo (s, hora de verdade) ele fica de olho num som que sumiu abaixado (aba fechada, jogo fechado
 # enquanto ouvia): o PipeWire lembra o volume baixo, e o próximo som daquele programa nasce em 30%, mesmo dias
-# depois. Fica guardado no orion-estado.json, então vale depois de religar. Só mexe em som EXATAMENTE no nível abaixado.
+# depois. Fica guardado no orion-estado.json, então vale depois de religar.
+# Só mexe em som EXATAMENTE no nível abaixado.
 VIGIAR_PRESOS = 30 * 24 * 3600
 
 # Ações perigosas: ação -> (pergunta, o que continua igual se cancelar, nome falado). Pedem um "sim", menos as do
@@ -237,6 +238,7 @@ class Orion:
         self.falas = self.ativacoes = 0
         self.abaixados = []               # sons abaixados enquanto ele ouve (ver ABAIXAR_MUSICA)
         self.presos, self.presos_ate, self.presos_visto = [], 0.0, 0.0  # som que sumiu abaixado (ver som_de_volta)
+        self.memoria_vista, self.cura = 0.0, None  # a memória de volumes do PipeWire (ver conferir_memoria)
         self.abaixou_em = 0.0
         self.relogio = relogio.Relogio(agora)  # despertador, pomodoro e avisos (hora de verdade)
         self.despertou_em = None          # quando o despertador tocou (pra soneca)
@@ -912,6 +914,16 @@ class Orion:
                 self.presos = sobra
                 self._guardar_presos()
 
+    def conferir_memoria(self):
+        """De minuto em minuto, parado e sem nada abaixado: o PipeWire guardou algum programa no volume abaixado?
+        Pega o que escapou da vigia (ver musica.curar_memoria). Em segundo plano, pra não atrasar o ouvido."""
+        if self.so_ouvir or self.abaixados or self.estado != "parado" or self.t - self.memoria_vista < 60:
+            return
+        self.memoria_vista = self.t
+        if self.cura is None or not self.cura.is_alive():
+            self.cura = threading.Thread(target=musica.curar_memoria, args=(FATOR_ABAIXAR,), daemon=True)
+            self.cura.start()
+
     def anotar_presos(self, presos):
         """Som que sumiu abaixado (ver musica.devolver): o PipeWire lembra o volume baixo e o próximo som daquele
         programa nasce baixo. Fica de olho por VIGIAR_PRESOS, guardado no orion-estado.json."""
@@ -1175,6 +1187,7 @@ def rodar(fonte, rec_comandos, orion, rec_confirma=None):
         orion.passou_tempo()
         orion.som_de_volta()
         orion.relogio_bate()
+        orion.conferir_memoria()
     if orion.livre is not None:  # o arquivo acabou no meio do ditado
         orion.ouviu_livre(json.loads(orion.livre.FinalResult()).get("text", ""))
     else:
@@ -1207,8 +1220,8 @@ def main():
 
     SetLogLevel(-1)
     kokoro = voz.carregar_cedo()  # a voz carrega junto com o Vosk
-    cura = threading.Thread(target=musica.curar_voz, args=(FATOR_ABAIXAR,), daemon=True)
-    if not (args.arquivo or args.ouvir):  # voz presa em 30% por uma versão antiga: conserta antes do "pronto"
+    cura = threading.Thread(target=musica.curar_memoria, args=(FATOR_ABAIXAR,), daemon=True)
+    if not (args.arquivo or args.ouvir):  # programa (ou a voz) preso em 30% na memória do PipeWire: conserta já
         cura.start()
     playlists = musica.carregar_playlists()
     modelo = Model(MODELO)

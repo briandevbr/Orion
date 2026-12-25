@@ -372,15 +372,61 @@ def devolver(abaixados):
     return presos
 
 
-def curar_voz(fator, abrir=subprocess.Popen, esperar=time.sleep):
-    """Ao ligar: se a voz do Orion ficou presa no volume abaixado (versão antiga, que abaixava o próprio pacat),
-    volta pra 100%. Toca silêncio com o paplay (o PipeWire dá a ele o volume que guardou pras falas) e, se o som
-    nasceu exatamente no nível abaixado, sobe pra 100%: o PipeWire guarda e as próximas falas nascem normais.
-    Volume que o Senhor escolheu fica como está. Devolve True se consertou."""
-    if not (shutil.which("paplay") and shutil.which("pactl")):
-        return False
-    try:  # mono, como as falas da Kokoro: o PipeWire guarda o volume por canal
-        proc = abrir(["paplay", "--raw", "--channels=1", "/dev/zero"],
+def _sem_escape(texto):
+    """Chave da memória do WirePlumber: 'Google\\sChrome' -> 'Google Chrome' (\\s espaço, \\e =, \\o [, \\c ])."""
+    return re.sub(r"\\(.)", lambda m: {"s": " ", "e": "=", "o": "[", "c": "]"}.get(m.group(1), m.group(1)), texto)
+
+
+def _memoria_do_pipewire():
+    """A memória de volume por programa do WirePlumber: {(propriedade, valor): [volume de cada canal]}.
+    0.5: stream-properties (um JSON por chave); 0.4: restore-stream (um campo por linha). Só a saída de som."""
+    pasta = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "wireplumber")
+    memoria = {}
+    for nome in ("stream-properties", "restore-stream"):
+        try:
+            with open(os.path.join(pasta, nome), encoding="utf-8") as f:
+                linhas = f.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for linha in linhas:
+            chave, _, valor = linha.partition("=")
+            partes = chave.split(":")
+            if not valor or partes[0] != "Output/Audio" or len(partes) < 3:
+                continue
+            if valor.startswith("{"):  # 0.5
+                try:
+                    volumes = json.loads(valor).get("channelVolumes")
+                except (ValueError, AttributeError):
+                    continue
+                prop, quem = partes[1], ":".join(partes[2:])
+            elif partes[-1] == "channelVolumes" and len(partes) >= 4:  # 0.4
+                try:
+                    volumes = [float(v) for v in valor.split(";") if v]
+                except ValueError:
+                    continue
+                prop, quem = partes[1], ":".join(partes[2:-1])
+            else:
+                continue
+            if isinstance(volumes, list) and volumes and all(isinstance(v, (int, float)) for v in volumes):
+                memoria[(prop, _sem_escape(quem))] = [float(v) for v in volumes]
+    return memoria
+
+
+def presos_na_memoria(fator):
+    """[(propriedade, valor, canais)] que o PipeWire guardou EXATAMENTE no volume que o Orion abaixa: 30%
+    (19660 de 65536, que vira 0.026997 na memória) ou 9% (abaixado duas vezes, de uma versão antiga).
+    Um 30% escolhido à mão vira 0.027000 e fica de fora."""
+    baixo = int(65536 * fator)
+    niveis = [(baixo / 65536) ** 3, (int(baixo * fator) / 65536) ** 3]  # a memória guarda o volume ao cubo
+    return [(prop, quem, len(vols)) for (prop, quem), vols in _memoria_do_pipewire().items()
+            if any(all(abs(v - n) <= 1.5e-6 for v in vols) for n in niveis)]
+
+
+def _silencio_com_chave(prop, quem, canais, baixos, abrir, esperar):
+    """Toca silêncio com a mesma chave da memória (ex.: application.name=Google Chrome): o PipeWire dá a ele o volume
+    guardado. Se nasceu no volume abaixado, sobe pra 100% e o PipeWire guarda. Devolve True se consertou."""
+    try:
+        proc = abrir(["paplay", "--raw", f"--channels={canais}", f"--property={prop}={quem}", "/dev/zero"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return False
@@ -391,17 +437,39 @@ def curar_voz(fator, abrir=subprocess.Popen, esperar=time.sleep):
             som = next((s for s in _sons_tocando()
                         if str(s[3].get("properties", {}).get("application.process.id")) == str(proc.pid)), None)
             if som:
-                indice, _, canais, _ = som
-                if canais and _no_nivel(canais, [int(65536 * fator)] * len(canais)):
-                    curou = _pactl("set-sink-input-volume", str(indice), *["65536"] * len(canais))[0]
+                indice, _, vol, _ = som
+                if vol and any(_no_nivel(vol, [b] * len(vol)) for b in baixos):
+                    curou = _pactl("set-sink-input-volume", str(indice), *["65536"] * len(vol))[0]
                     esperar(0.5)  # o PipeWire guarda o volume novo
                 break
     finally:
         proc.kill()
         proc.wait()
-    if curou:
-        print(f"🔊 a voz do {NOME} estava presa em {fator:.0%} (versão antiga): voltou ao normal")
     return curou
+
+
+def curar_memoria(fator, abrir=subprocess.Popen, esperar=time.sleep):
+    """O PipeWire lembra o último volume de cada programa. Se ele guardou o volume que o Orion abaixa (versão antiga,
+    aba ou jogo fechado enquanto estava abaixado, Orion fechado à força...), todo som novo daquele programa nasce
+    baixo, pra sempre. Aqui: lê a memória, e pra cada programa preso EXATAMENTE nesse nível, volta pra 100% o som
+    dele que estiver tocando e conserta a memória (silêncio com a mesma chave, sobe pra 100%). Volume escolhido à
+    mão fica como está. Roda ao ligar e de minuto em minuto. Devolve os programas consertados."""
+    presos = presos_na_memoria(fator)
+    if not presos or not (shutil.which("paplay") and shutil.which("pactl")):
+        return []
+    baixos = [int(65536 * fator), int(int(65536 * fator) * fator)]
+    consertados = []
+    for prop, quem, canais in presos:
+        tocando = False
+        for indice, _, vol, som in _sons_tocando():  # o som de verdade, se estiver tocando agora preso
+            if str(som.get("properties", {}).get(prop, "")).lower() == quem.lower() and vol \
+                    and any(_no_nivel(vol, [b] * len(vol)) for b in baixos):
+                tocando = _pactl("set-sink-input-volume", str(indice), *["65536"] * len(vol))[0] or tocando
+        if _silencio_com_chave(prop, quem, canais, baixos, abrir, esperar) or tocando:
+            consertados.append(quem)
+    if consertados:
+        print(f"🔊 {', '.join(consertados)}: o PipeWire tinha guardado o volume abaixado; voltou ao normal")
+    return consertados
 
 
 def consertar(presos):

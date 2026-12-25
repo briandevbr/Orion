@@ -433,12 +433,42 @@ def voz_pelo_pacat(ir):
     _sem("set-sink-input-volume 81")
 
 
-class _PaplayFalso:
-    """O paplay de silêncio do curar_voz, sem tocar nada: anota se foi fechado."""
-    pid = 4242
+MEMORIA_DO_PRINT = """[stream-properties]
+Output/Audio:application.name:Chromium={"channelMap":["FL", "FR"], "mute":false, "volume":1.000000, "channelVolumes":[0.026997, 0.026997]}
+Output/Audio:application.name:Google\\sChrome={"channelMap":["FL", "FR"], "mute":false, "channelVolumes":[0.026997, 0.026997], "volume":1.000000}
+Output/Audio:media.role:Game={"mute":false, "volume":1.000000, "channelVolumes":[0.026997, 0.026997], "channelMap":["FL", "FR"]}
+Output/Audio:application.name:paplay={"mute":false, "channelMap":["MONO"], "volume":1.000000, "channelVolumes":[0.026997]}
+Output/Audio:application.name:Firefox={"volume":1.000000, "channelVolumes":[0.000729, 0.000729]}
+Output/Audio:application.name:Discord={"volume":1.000000, "channelVolumes":[0.027000, 0.027000]}
+Output/Audio:application.name:VLC={"volume":1.000000, "channelVolumes":[0.125000, 0.125000]}
+Input/Audio:application.name:Google\\sChrome={"volume":1.000000, "channelVolumes":[0.026997]}
+Output/Audio:application.name:Estragado={"volume":1.0, "channelVolumes":"lixo"}
+linha sem igual
+Output/Audio:application.name:Ruim={nao e json
+"""
 
-    def __init__(self, *a, **kw):
-        self.args, self.fechado = a, False
+
+def _memoria(texto):
+    """A memória de volumes do WirePlumber dos testes (None = sem arquivo)."""
+    pasta = os.path.join(os.environ["HOME"], ".local", "state", "wireplumber")
+    os.makedirs(pasta, exist_ok=True)
+    caminho = os.path.join(pasta, "stream-properties")
+    if texto is None:
+        if os.path.exists(caminho):
+            os.remove(caminho)
+    else:
+        with open(caminho, "w", encoding="utf-8") as f:
+            f.write(texto)
+
+
+class _PaplayFalso:
+    """O paplay de silêncio do curar_memoria, sem tocar nada: anota os argumentos e se foi fechado."""
+    proximo = [5000]
+
+    def __init__(self, args, **kw):
+        self.args, self.fechado = args, False
+        self.pid = _PaplayFalso.proximo[0]
+        _PaplayFalso.proximo[0] += 1
 
     def kill(self):
         self.fechado = True
@@ -447,41 +477,90 @@ class _PaplayFalso:
         return 0
 
 
-def _curar(volume, aparece=True):
-    """Roda o curar_voz com o som de silêncio dele (pid 4242) no volume dado. Devolve (curou, paplay, esperas)."""
-    arquivo("sink-inputs.json", json.dumps([
-        {"index": 90, "corked": False, "mute": False,
-         "properties": {"application.process.binary": "pacat", "application.name": "paplay",
-                        "application.process.id": "4242" if aparece else "1"},
-         "volume": {"mono": {"value": volume}}}]))
-    abertos, esperas = [], []
-    curou = I.musica.curar_voz(I.FATOR_ABAIXAR, abrir=lambda *a, **kw: abertos.append(_PaplayFalso(*a)) or abertos[-1],
-                               esperar=esperas.append)
-    return curou, abertos, esperas
-
-
-def voz_presa_cura(ir):
-    """Voz presa nos 30% por uma versão antiga: ao ligar, ela volta pra 100% sozinha (testado no PipeWire real)."""
-    curou, abertos, _ = _curar(19660)
-    assert curou, "não consertou a voz presa"
-    _com("set-sink-input-volume 90 65536")
-    assert abertos[0].args[0][:2] == ["paplay", "--raw"] and abertos[0].fechado, "o silêncio não foi fechado"
-
-
-def voz_escolhida_fica(ir):
-    """Voz num volume que o Senhor escolheu (60%): não mexe. E se o som não aparece, desiste em 1,5 s."""
-    curou, abertos, _ = _curar(39321)
-    assert not curou and abertos[0].fechado, "mexeu ou não fechou"
-    _sem("set-sink-input-volume 90")
-    curou, abertos, esperas = _curar(19660, aparece=False)
-    assert not curou and abertos[0].fechado and sum(esperas) < 2, f"esperou demais: {sum(esperas)} s"
-    _sem("set-sink-input-volume 90")
-    real = I.musica.shutil.which
-    I.musica.shutil.which = lambda nome: None
-    try:  # sem paplay ou pactl: nem tenta
-        assert I.musica.curar_voz(I.FATOR_ABAIXAR, abrir=lambda *a, **kw: 1 / 0) is False
+def memoria_presa_do_print(ir):
+    """A memória do print do Senhor: Chrome, Chromium, jogos (Minecraft), a voz e um 9% antigo estão presos.
+    Um 30% escolhido à mão (0.027000), um 50% e o microfone ficam de fora; linha estragada não quebra."""
+    try:
+        _memoria(MEMORIA_DO_PRINT)
+        achou = sorted(I.musica.presos_na_memoria(I.FATOR_ABAIXAR))
+        assert achou == [("application.name", "Chromium", 2), ("application.name", "Firefox", 2),
+                         ("application.name", "Google Chrome", 2), ("application.name", "paplay", 1),
+                         ("media.role", "Game", 2)], f"achou errado: {achou}"
+        _memoria("[restore-stream]\nOutput/Audio:application.name:Google\\sChrome:channelVolumes=0.02699670381844;"
+                 "0.02699670381844;\nOutput/Audio:application.name:VLC:channelVolumes=0.125;0.125;\n")
+        achou = I.musica.presos_na_memoria(I.FATOR_ABAIXAR)  # o formato do WirePlumber 0.4
+        assert achou == [("application.name", "Google Chrome", 2)], f"0.4: {achou}"
     finally:
-        I.musica.shutil.which = real
+        _memoria(None)
+
+
+def memoria_conserta(ir):
+    """Chrome preso na memória: o YouTube tocando volta pra 100% na hora, outro som do Chrome num volume escolhido
+    fica, e o silêncio com a mesma chave conserta a memória (o próximo vídeo nasce normal). O silêncio que não
+    aparece (Chromium) não conta como consertado."""
+    try:
+        _memoria(MEMORIA_DO_PRINT.split("Output/Audio:media.role")[0])  # só Chromium e Chrome
+        _PaplayFalso.proximo[0] = 5000
+        arquivo("sink-inputs.json", json.dumps([
+            {"index": 91, "properties": {"application.name": "Google Chrome", "application.process.binary": "chrome"},
+             "volume": {"front-left": {"value": 19660}, "front-right": {"value": 19660}}},
+            {"index": 93, "properties": {"application.name": "Google Chrome", "application.process.binary": "chrome"},
+             "volume": {"front-left": {"value": 40000}, "front-right": {"value": 40000}}},
+            {"index": 92, "properties": {"application.name": "Google Chrome", "application.process.id": "5001"},
+             "volume": {"front-left": {"value": 19660}, "front-right": {"value": 19660}}}]))
+        abertos = []
+        feitos = I.musica.curar_memoria(I.FATOR_ABAIXAR, esperar=lambda s: None,
+                                        abrir=lambda a, **kw: abertos.append(_PaplayFalso(a)) or abertos[-1])
+        assert feitos == ["Google Chrome"], f"consertou: {feitos}"  # o silêncio do Chromium (5000) nem apareceu
+        _com("set-sink-input-volume 91 65536 65536")
+        _com("set-sink-input-volume 92 65536 65536")
+        _sem("set-sink-input-volume 93")
+        assert "--property=application.name=Google Chrome" in abertos[1].args, abertos[1].args
+        assert "--channels=2" in abertos[1].args and all(a.fechado for a in abertos), "silêncio errado ou aberto"
+    finally:
+        _memoria(None)
+
+
+def memoria_sem_nada(ir):
+    """Sem arquivo, memória normal, arquivo estragado ou sem paplay: não toca silêncio nem mexe em nada."""
+    nunca = lambda *a, **kw: 1 / 0  # noqa: E731
+    try:
+        for texto in (None, "[stream-properties]\nOutput/Audio:application.name:VLC={\"channelVolumes\":[0.125]}\n",
+                      "\x00\xff lixo = {[", ""):
+            _memoria(texto)
+            assert I.musica.curar_memoria(I.FATOR_ABAIXAR, abrir=nunca) == [], f"mexeu com: {texto!r}"
+        _memoria(MEMORIA_DO_PRINT)
+        real = I.musica.shutil.which
+        I.musica.shutil.which = lambda nome: None
+        try:
+            assert I.musica.curar_memoria(I.FATOR_ABAIXAR, abrir=nunca) == []
+        finally:
+            I.musica.shutil.which = real
+    finally:
+        _memoria(None)
+    _sem("set-sink-input-volume")
+
+
+def memoria_de_minuto_em_minuto(ir):
+    """O Orion confere a memória de minuto em minuto, em segundo plano, e só parado e sem nada abaixado."""
+    try:
+        _memoria(MEMORIA_DO_PRINT)
+        arquivo("sink-inputs.json", json.dumps([
+            {"index": 95, "properties": {"application.name": "Google Chrome"},
+             "volume": {"front-left": {"value": 19660}, "front-right": {"value": 19660}}}]))
+        ir.t = 30
+        ir.conferir_memoria()
+        assert ir.cura is None, "conferiu antes de 1 minuto"
+        ir.t, ir.abaixados = 70, [(1, [65536], "spotify", [19660])]
+        ir.conferir_memoria()
+        assert ir.cura is None, "conferiu com som abaixado (os 30% de agora são de propósito)"
+        ir.abaixados = []
+        ir.conferir_memoria()
+        assert ir.cura is not None, "não conferiu"
+        ir.cura.join(timeout=10)
+        _com("set-sink-input-volume 95 65536 65536")
+    finally:
+        _memoria(None)
 
 
 def desliga_com_sinal(ir):
@@ -522,8 +601,11 @@ teste("jogo fechado abaixado e aberto 3 dias depois, com o Orion religado: volta
 teste("orion-estado.json com som preso estragado ou vencido: ignora sem quebrar", estado_de_presos_estragado)
 teste("som sem executável (Spotify Flatpak): usa o nome do aplicativo", sem_executavel)
 teste("a voz do Orion pelo pacat (paplay do Pop!_OS) não é abaixada", voz_pelo_pacat)
-teste("voz presa em 30% por uma versão antiga: volta pra 100% ao ligar", voz_presa_cura)
-teste("voz num volume escolhido, som que não aparece ou sem paplay: não mexe", voz_escolhida_fica)
+teste("memória do PipeWire do print: acha Chrome, Chromium, jogos e a voz presos; 30% à mão fica",
+      memoria_presa_do_print)
+teste("memória presa: o vídeo tocando volta já e a memória é consertada", memoria_conserta)
+teste("memória normal, estragada, sem arquivo ou sem paplay: não mexe em nada", memoria_sem_nada)
+teste("o Orion confere a memória de minuto em minuto, só parado e sem nada abaixado", memoria_de_minuto_em_minuto)
 teste("pkill e fechar o terminal: desliga pelo caminho que devolve o volume", desliga_com_sinal,
       saida=["desligado (sinal SIGTERM)", "desligado (sinal SIGHUP)"])
 teste("'orion' que não virou frase: devolve depois de 10 s", alarme_falso)
